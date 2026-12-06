@@ -10,11 +10,48 @@ export interface Person {
 	hasName: boolean;
 }
 
+const ENCODED_WORD = /=\?([^?\s]+)\?([bq])\?([^?\s]*)\?=/gi;
+
+/**
+ * Decodes RFC 2047 encoded-words (`=?UTF-8?Q?Vin=C3=ADcius?=`), the form
+ * clients such as Gmail give a display name with non-ASCII letters. Whitespace
+ * between two adjacent encoded-words is dropped, as the RFC says. Anything that
+ * doesn't decode is left as it came.
+ */
+export function decodeMimeWords(value: string): string {
+	if (!value.includes("=?")) return value;
+	return value
+		.replace(/(=\?[^?\s]+\?[bq]\?[^?\s]*\?=)\s+(?==\?[^?\s]+\?[bq]\?[^?\s]*\?=)/gi, "$1")
+		.replace(ENCODED_WORD, (word, charset: string, encoding: string, text: string) => {
+			try {
+				let bytes: Uint8Array;
+				if (encoding.toLowerCase() === "b") {
+					const binary = atob(text);
+					bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+				} else {
+					const out: number[] = [];
+					for (let i = 0; i < text.length; i++) {
+						const ch = text[i];
+						if (ch === "_") out.push(0x20);
+						else if (ch === "=" && /^[0-9a-f]{2}$/i.test(text.slice(i + 1, i + 3))) {
+							out.push(parseInt(text.slice(i + 1, i + 3), 16));
+							i += 2;
+						} else out.push(ch.charCodeAt(0));
+					}
+					bytes = Uint8Array.from(out);
+				}
+				return new TextDecoder(charset.split("*")[0], { fatal: true }).decode(bytes);
+			} catch {
+				return word;
+			}
+		});
+}
+
 export function parsePerson(raw: string): Person {
 	const trimmed = raw.trim();
 	const match = trimmed.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
 	if (match) {
-		const name = match[1].trim();
+		const name = decodeMimeWords(match[1].trim()).trim();
 		const address = match[2].trim();
 		return { name: name || address, address, hasName: Boolean(name) };
 	}
