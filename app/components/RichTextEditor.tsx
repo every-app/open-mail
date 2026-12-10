@@ -11,20 +11,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import {
-	Bold,
-	Italic,
-	Link2,
-	Link2Off,
-	List,
-	ListOrdered,
-	Minus,
-	Quote,
-	Redo2,
-	Strikethrough,
-	Underline as UnderlineIcon,
-	Undo2,
-} from "lucide-react";
+import { TextBIcon as Bold, TextItalicIcon as Italic, LinkSimpleIcon as Link2, LinkBreakIcon as Link2Off, ListBulletsIcon as List, ListNumbersIcon as ListOrdered, MinusIcon as Minus, QuotesIcon as Quote, ArrowUUpRightIcon as Redo2, TextStrikethroughIcon as Strikethrough, TextUnderlineIcon as UnderlineIcon, ArrowUUpLeftIcon as Undo2 } from "@phosphor-icons/react";
 import { type ReactElement, type ReactNode, useCallback, useEffect } from "react";
 import { Button } from "~/components/ui/button";
 import { Separator } from "~/components/ui/separator";

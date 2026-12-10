@@ -9,6 +9,18 @@ interface EmailIframeProps {
 	body: string;
 	/** When true, iframe auto-sizes to content height instead of filling parent */
 	autoSize?: boolean;
+	/**
+	 * OpenMail (Optic): plain mail sits on the page's glass, not on white. The
+	 * frame's canvas is transparent in this color scheme (the page's, so the
+	 * browser paints no backdrop); the body brings its own ink.
+	 */
+	canvas?: "light" | "dark";
+	/**
+	 * OpenMail (Optic): @font-face rules whose fonts are data: URLs, so plain
+	 * mail is set in the app's font. The CSP then allows data: fonts and
+	 * nothing else; mail itself can't declare a font (style tags are removed).
+	 */
+	fontCss?: string;
 }
 
 /**
@@ -27,7 +39,7 @@ interface EmailIframeProps {
  * - A strict CSP meta tag blocks external resource loads inside the
  *   iframe as a defense-in-depth layer.
  */
-export default function EmailIframe({ body, autoSize }: EmailIframeProps) {
+export default function EmailIframe({ body, autoSize, canvas, fontCss }: EmailIframeProps) {
 	const iframeRef = useRef<HTMLIFrameElement>(null);
 	const [height, setHeight] = useState(autoSize ? 100 : 0);
 
@@ -67,14 +79,21 @@ export default function EmailIframe({ body, autoSize }: EmailIframeProps) {
 		});
 
 		const padding = autoSize ? "0" : "24px";
+		const background = canvas ? "transparent" : "#ffffff";
 
 		// Height-reporting script: sends body.scrollHeight to the parent.
 		// Runs inside the opaque-origin sandbox so it has zero access to
 		// the parent page — it can only postMessage.
+		// OpenMail: mail laid out wider than the frame (a 600px newsletter on a
+		// phone) is scaled down to fit, as mail apps do, instead of clipped.
 		const heightScript = autoSize
 			? `<script>
 				function reportHeight() {
-					var h = document.body.scrollHeight;
+					var b = document.body;
+					b.style.zoom = "";
+					var fit = document.documentElement.clientWidth / b.scrollWidth;
+					if (fit < 1) b.style.zoom = String(fit);
+					var h = Math.ceil(fit < 1 ? b.getBoundingClientRect().height : b.scrollHeight);
 					if (h > 0) parent.postMessage({ __emailIframeHeight: true, height: h }, "*");
 				}
 				reportHeight();
@@ -91,19 +110,20 @@ export default function EmailIframe({ body, autoSize }: EmailIframeProps) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: cid: https:; script-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: cid: https:; script-src 'unsafe-inline';${fontCss ? " font-src data:;" : ""}">
 <style>
+${fontCss ?? ""}
 * { box-sizing: border-box; }
 html {
-	background: #ffffff;
-	color-scheme: light;
+	background: ${background};
+	color-scheme: ${canvas ?? "light"};
 }
 body {
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 	font-size: 14px;
 	line-height: 1.6;
 	color: #1a1a1a;
-	background: #ffffff;
+	background: ${background};
 	padding: ${padding};
 	margin: 0;
 	word-wrap: break-word;
@@ -137,7 +157,7 @@ ul, ol { padding-left: 20px; margin: 4px 0; }
 </head>
 <body>${cleanBody}${heightScript}</body>
 </html>`;
-	}, [body, autoSize]);
+	}, [body, autoSize, canvas, fontCss]);
 
 	return (
 		<iframe

@@ -13,7 +13,10 @@ build/
 .vite/
 dist/
 snapshot-*.txt
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/design-pass/
 opencode.jsonc
 skills-lock.json
 .DS_Store

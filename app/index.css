@@ -1,10 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./styles/optic.css";
+@import "./styles/workspace.css";
+@import "./styles/status.css";
+@import "./styles/mail.css";
 
 /* shadcn components here are built on Base UI (OpenCRM's kit). The variables
    below are OpenSEO's theme tokens, light and dark. app/lib/theme.ts sets
-   data-theme="light" | "dark" on <html> before paint. */
+   data-theme="light" | "dark" on <html> before paint. Every page wears
+   Optic, OpenSEO's glass finish (app/styles/optic.css, on while <html> has
+   data-finish="optic"), which points these variables at the glass. */
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -157,6 +163,8 @@ body {
   @apply m-0 bg-background text-foreground;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* Thin scrollbars in the muted text color, in both themes. */
@@ -180,80 +188,6 @@ select:not([data-slot]) {
   .pb-safe {
     padding-bottom: calc(env(safe-area-inset-bottom, 0.5rem) + 0.5rem);
   }
-}
-
-/* Row actions that appear on hover. Keyboard focus inside the row and touch
-   screens (no hover) show them too. Put `group` on the row. */
-@utility reveal-on-hover {
-  @apply opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100;
-}
-
-/* Tag chip colors — muted background + readable text in both themes.
-   Text uses darker shades on light theme for contrast, lighter on dark. */
-.tag-chip-slate {
-  background-color: color-mix(in oklab, #64748b 14%, transparent);
-  color: #334155;
-  --tw-ring-color: color-mix(in oklab, #64748b 30%, transparent);
-}
-.tag-chip-rose {
-  background-color: color-mix(in oklab, #f43f5e 14%, transparent);
-  color: #9f1239;
-  --tw-ring-color: color-mix(in oklab, #f43f5e 30%, transparent);
-}
-.tag-chip-amber {
-  background-color: color-mix(in oklab, #f59e0b 16%, transparent);
-  color: #92400e;
-  --tw-ring-color: color-mix(in oklab, #f59e0b 32%, transparent);
-}
-.tag-chip-lime {
-  background-color: color-mix(in oklab, #84cc16 16%, transparent);
-  color: #3f6212;
-  --tw-ring-color: color-mix(in oklab, #84cc16 32%, transparent);
-}
-.tag-chip-emerald {
-  background-color: color-mix(in oklab, #10b981 14%, transparent);
-  color: #065f46;
-  --tw-ring-color: color-mix(in oklab, #10b981 30%, transparent);
-}
-.tag-chip-sky {
-  background-color: color-mix(in oklab, #0ea5e9 14%, transparent);
-  color: #075985;
-  --tw-ring-color: color-mix(in oklab, #0ea5e9 30%, transparent);
-}
-.tag-chip-violet {
-  background-color: color-mix(in oklab, #8b5cf6 16%, transparent);
-  color: #5b21b6;
-  --tw-ring-color: color-mix(in oklab, #8b5cf6 32%, transparent);
-}
-.tag-chip-fuchsia {
-  background-color: color-mix(in oklab, #d946ef 14%, transparent);
-  color: #86198f;
-  --tw-ring-color: color-mix(in oklab, #d946ef 30%, transparent);
-}
-
-html[data-theme="dark"] .tag-chip-slate {
-  color: #cbd5e1;
-}
-html[data-theme="dark"] .tag-chip-rose {
-  color: #fda4af;
-}
-html[data-theme="dark"] .tag-chip-amber {
-  color: #fcd34d;
-}
-html[data-theme="dark"] .tag-chip-lime {
-  color: #d9f99d;
-}
-html[data-theme="dark"] .tag-chip-emerald {
-  color: #6ee7b7;
-}
-html[data-theme="dark"] .tag-chip-sky {
-  color: #7dd3fc;
-}
-html[data-theme="dark"] .tag-chip-violet {
-  color: #c4b5fd;
-}
-html[data-theme="dark"] .tag-chip-fuchsia {
-  color: #f5d0fe;
 }
 
 /* TipTap list styles */

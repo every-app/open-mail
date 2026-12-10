@@ -3,7 +3,7 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, Star } from "lucide-react";
+import { MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
 import { useSearchParams } from "react-router";
 import EmailPanel from "~/components/EmailPanel";
 import { ListEmpty } from "~/components/list/ListEmpty";
@@ -16,7 +16,7 @@ import { useMailbox } from "~/queries/mailboxes";
 import { SEARCH_PAGE_SIZE, useSearchEmails } from "~/queries/search";
 import type { Email } from "~/types";
 
-/** The sidebar's Starred is this search (app/components/Sidebar.tsx). */
+/** The sidebar's Starred is this search (app/components/shell/MailSidebar.tsx). */
 const STARRED_QUERY = "is:starred";
 const NO_EMAILS: Email[] = [];
 const OPERATOR = /\b(?:from|to|subject|in|is|has|label|before|after):(?:"[^"]*"|\S+)/gi;
@@ -33,9 +33,7 @@ function highlighter(query: string) {
 		if (parts.length === 1) return text;
 		return parts.map((part, i) =>
 			part.toLowerCase() === lower ? (
-				<mark key={i} className="rounded-sm bg-warning/25 px-0.5 text-foreground">
-					{part}
-				</mark>
+				<mark key={i}>{part}</mark>
 			) : (
 				part
 			),
@@ -57,33 +55,31 @@ export default function SearchResultsRoute() {
 
 	if (!mailboxId) return null;
 
-	const title = isStarred ? (
-		"Starred"
-	) : (
-		<span className="truncate">
-			Search results{query && <span className="font-normal text-muted-foreground"> for “{query}”</span>}
-		</span>
-	);
+	const title = isStarred ? "Starred" : "Search";
 
 	const empty = isStarred ? (
 		<ListEmpty
-			icon={<Star />}
+			icon={StarIcon}
 			title="No starred conversations"
 			description="Star a conversation (or press s on it) to find it here."
 		/>
 	) : !query ? (
-		<ListEmpty icon={<Search />} title="Search your mail" description="Type in the search box above and press Enter." />
+		<ListEmpty
+			icon={MagnifyingGlassIcon}
+			title="Search your mail"
+			description="Type in the search bar above and press Enter."
+		/>
 	) : (
 		<ListEmpty
-			icon={<Search />}
+			icon={MagnifyingGlassIcon}
 			title="No results"
 			description={
 				<>
-					Nothing matches “{query}”. Try <code className="rounded bg-muted px-1 text-xs">from:name</code>,{" "}
-					<code className="rounded bg-muted px-1 text-xs">is:unread</code>,{" "}
-					<code className="rounded bg-muted px-1 text-xs">has:attachment</code>,{" "}
-					<code className="rounded bg-muted px-1 text-xs">label:name</code> or{" "}
-					<code className="rounded bg-muted px-1 text-xs">before:2025-01-01</code>.
+					Nothing matches “{query}”. Try <code className="o-code">from:name</code>,{" "}
+					<code className="o-code">is:unread</code>,{" "}
+					<code className="o-code">has:attachment</code>,{" "}
+					<code className="o-code">label:name</code> or{" "}
+					<code className="o-code">before:2025-01-01</code>.
 				</>
 			}
 		/>
@@ -103,8 +99,8 @@ export default function SearchResultsRoute() {
 				error={error}
 				isFetching={isFetching}
 				onRefresh={() => {
-					void refetch();
 					void queryClient.invalidateQueries({ queryKey: ["search", mailboxId] });
+					return refetch();
 				}}
 				empty={empty}
 				selfAddress={mailbox?.email ?? mailboxId}

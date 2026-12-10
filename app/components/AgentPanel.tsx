@@ -3,42 +3,14 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import type { UIMessage } from "ai";
-import {
-	ArrowUp,
-	Bot,
-	Check,
-	ChevronRight,
-	Eye,
-	FolderInput,
-	Mail,
-	MailCheck,
-	MessagesSquare,
-	Pencil,
-	Search,
-	Send,
-	Square,
-	Trash2,
-	TriangleAlert,
-	Wrench,
-} from "lucide-react";
+import { ArrowUpIcon as ArrowUp, RobotIcon as Bot, CheckIcon as Check, CaretRightIcon as ChevronRight, EyeIcon as Eye, FolderSimpleIcon as FolderInput, EnvelopeSimpleIcon as Mail, EnvelopeOpenIcon as MailCheck, ChatsIcon as MessagesSquare, PencilSimpleIcon as Pencil, MagnifyingGlassIcon as Search, PaperPlaneTiltIcon as Send, StopIcon as Square, TrashIcon as Trash2, WarningIcon as TriangleAlert, WrenchIcon as Wrench } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Markdown from "react-markdown";
 import { useParams } from "react-router";
 import remarkGfm from "remark-gfm";
 import type { AgentPanelProps } from "~/components/AgentWindow";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import {
-	AlertDialog,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
+import { Btn, ConfirmAction, Note, SectionMessage, Spinner } from "~/components/optic";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useUIStore } from "~/hooks/useUIStore";
 import { cn } from "~/lib/cn";
@@ -173,7 +145,7 @@ function ToolCallRow({ toolName, state }: { toolName: string; state: string }) {
 		<div className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0">
 			{info.icon}
 			<span>{info.label}</span>
-			{isDone ? <Check className="text-success" aria-label="Done" /> : <Spinner className="size-3" />}
+			{isDone ? <Check className="text-success" aria-label="Done" /> : <Spinner size="xs" />}
 		</div>
 	);
 }
@@ -265,10 +237,9 @@ function MessageBubble({
 			})}
 			{/* Show action buttons for draft replies */}
 			{!isUser && hasDraftReplyTool(message) && onAction && (
-				<Button variant="outline" size="sm" onClick={() => onAction("edit")} disabled={isStreaming}>
-					<Pencil data-icon="inline-start" />
+				<Btn size="sm" icon={<Pencil aria-hidden />} onClick={() => onAction("edit")} disabled={isStreaming}>
 					Edit and send
-				</Button>
+				</Btn>
 			)}
 		</div>
 	);
@@ -382,15 +353,24 @@ function AgentChatConnected({
 
 	const headerActions = (
 		<>
-			{isStreaming && <Spinner className="mx-1.5 text-muted-foreground" aria-label="Agent is working" />}
+			{isStreaming && (
+				<span className="mx-1.5 inline-flex">
+					<Spinner size="xs" label="Agent is working" />
+				</span>
+			)}
 			{messages.length > 0 && (
 				<Tooltip>
 					<TooltipTrigger
 						render={
-							<Button variant="ghost" size="icon-sm" aria-label="Clear chat" onClick={() => setIsClearOpen(true)} />
+							<button
+								type="button"
+								className="o-btn o-btn-quiet o-sm o-icon-btn"
+								aria-label="Clear chat"
+								onClick={() => setIsClearOpen(true)}
+							/>
 						}
 					>
-						<Trash2 />
+						<Trash2 aria-hidden />
 					</TooltipTrigger>
 					<TooltipContent>Clear chat</TooltipContent>
 				</Tooltip>
@@ -436,33 +416,26 @@ function AgentChatConnected({
 						})}
 						{isStreaming && (
 							<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-								<Spinner className="size-3" />
+								<Spinner size="xs" />
 								Thinking…
 							</div>
 						)}
 					</div>
 				)}
 				{!hasConversation && !isStreaming && (
-					<div className="flex flex-1 flex-col items-center justify-center gap-4 px-2 py-6 text-center">
-						<div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-							<Bot className="size-5" aria-hidden />
-						</div>
-						<p className="max-w-80 text-sm text-muted-foreground">
-							I draft a reply to each new email in Drafts. Ask me to read, search, or draft anything else.
-						</p>
-						<div className="flex flex-wrap justify-center gap-1.5">
-							{SUGGESTED_PROMPTS.map((prompt) => (
-								<Button
-									key={prompt}
-									variant="outline"
-									size="sm"
-									className="rounded-full font-normal"
-									onClick={() => sendMessage({ text: prompt })}
-								>
+					<div className="o-agent-start">
+						<SectionMessage
+							icon={Bot}
+							title="Ask the agent"
+							actions={SUGGESTED_PROMPTS.map((prompt) => (
+								<Btn key={prompt} size="sm" onClick={() => sendMessage({ text: prompt })}>
 									{prompt}
-								</Button>
+								</Btn>
 							))}
-						</div>
+						>
+							It reads, searches and drafts mail in this mailbox. Its drafts wait in Drafts for you to review
+							and send.
+						</SectionMessage>
 					</div>
 				)}
 			</div>
@@ -470,21 +443,20 @@ function AgentChatConnected({
 			{/* Composer */}
 			<div className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-4 pb-4">
 				{setupNotice && !isStreaming && (
-					<Alert variant="warning">
-						<TriangleAlert />
-						<AlertTitle>AI isn't set up</AlertTitle>
-						<AlertDescription className="text-xs [overflow-wrap:anywhere]">{setupNotice}</AlertDescription>
-					</Alert>
+					<Note tone="warn">
+						<p className="[overflow-wrap:anywhere]">
+							<b>AI isn't set up.</b> {setupNotice}
+						</p>
+					</Note>
 				)}
 				{isStreaming ? (
 					<div className="flex justify-center">
-						<Button variant="outline" size="sm" onClick={() => stop()}>
-							<Square data-icon="inline-start" className="fill-current" />
+						<Btn size="sm" icon={<Square weight="fill" aria-hidden />} onClick={() => stop()}>
 							Stop
-						</Button>
+						</Btn>
 					</div>
 				) : (
-					<div className="flex items-end gap-1.5 rounded-xl border border-input bg-background p-1.5 pl-3 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+					<div className="o-agent-input">
 						<textarea
 							ref={inputRef}
 							id="agent-chat-input"
@@ -495,7 +467,7 @@ function AgentChatConnected({
 							placeholder="Ask the agent"
 							rows={1}
 							aria-label="Chat message input"
-							className="max-h-[120px] min-h-7 flex-1 resize-none self-center bg-transparent py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+							className="max-h-[120px] min-h-7 flex-1 resize-none self-center bg-transparent py-1 outline-none"
 							style={{ height: "auto", overflow: "hidden" }}
 							onInput={(e) => {
 								const t = e.target as HTMLTextAreaElement;
@@ -504,36 +476,34 @@ function AgentChatConnected({
 								t.style.overflow = t.scrollHeight > 120 ? "auto" : "hidden";
 							}}
 						/>
-						<Button size="icon-sm" disabled={!inputValue.trim()} onClick={handleSend} aria-label="Send message">
-							<ArrowUp />
-						</Button>
+						<button
+							type="button"
+							className="o-btn o-btn-primary o-sm o-icon-btn"
+							disabled={!inputValue.trim()}
+							onClick={handleSend}
+							aria-label="Send message"
+						>
+							<ArrowUp aria-hidden weight="bold" />
+						</button>
 					</div>
 				)}
 			</div>
 
-			<AlertDialog open={isClearOpen} onOpenChange={setIsClearOpen}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Clear the chat for everyone?</AlertDialogTitle>
-						<AlertDialogDescription>
-							The conversation with this mailbox's agent is shared by everyone who uses the mailbox.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<Button
-							variant="destructive"
-							onClick={() => {
-								// Clears the agent's stored history too, not just this page's copy.
-								clearHistory();
-								setIsClearOpen(false);
-							}}
-						>
-							Clear chat
-						</Button>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{isClearOpen ? (
+				<ConfirmAction
+					title="Clear the chat for everyone?"
+					confirmLabel="Clear chat"
+					onClose={() => setIsClearOpen(false)}
+					onConfirm={() => {
+						// Clears the agent's stored history too, not just this page's copy.
+						clearHistory();
+						setIsClearOpen(false);
+					}}
+				>
+					The conversation with this mailbox's agent is shared by everyone who uses the mailbox. Clearing it
+					removes it for all of them.
+				</ConfirmAction>
+			) : null}
 		</div>
 	);
 }
@@ -563,17 +533,16 @@ export default function AgentPanel({ headerSlot = null }: Partial<AgentPanelProp
 
 	if (loadError) {
 		return (
-			<div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
-				<span className="text-sm text-destructive">{loadError}</span>
-			</div>
+			<SectionMessage icon={TriangleAlert} tone="bad" title="Couldn't connect to the agent">
+				Reload the page to try again.
+			</SectionMessage>
 		);
 	}
 
 	if (!hooks) {
 		return (
-			<div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-				<Spinner />
-				<span className="text-xs">Connecting…</span>
+			<div className="grid h-full place-items-center">
+				<Spinner label="Connecting to the agent" />
 			</div>
 		);
 	}

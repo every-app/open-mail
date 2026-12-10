@@ -46,9 +46,7 @@ const SHORTCUT_GROUPS: { title: string; items: { keys: string[][]; label: string
 
 function Kbd({ children }: { children: string }) {
 	return (
-		<kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1.5 font-mono text-[11px] font-medium text-foreground">
-			{children}
-		</kbd>
+		<kbd className="o-kbd">{children}</kbd>
 	);
 }
 

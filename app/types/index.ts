@@ -75,6 +75,8 @@ export interface Email {
 	has_draft?: boolean;
 	/** The conversation's labels (list rows, search results, single email and thread reads). */
 	labels?: Label[];
+	/** Display names by address, for the people in this row who have one (listings and search). */
+	names?: Record<string, string>;
 }
 
 export interface Attachment {

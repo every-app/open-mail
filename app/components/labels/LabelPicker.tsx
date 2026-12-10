@@ -1,4 +1,4 @@
-import { Check, Minus, Plus } from "lucide-react";
+import { CheckIcon as Check, MinusIcon as Minus, PlusIcon as Plus } from "@phosphor-icons/react";
 import { type ReactElement, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LabelDot } from "~/components/labels/LabelChip";

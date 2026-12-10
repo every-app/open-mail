@@ -4,7 +4,7 @@
  * 12 s ago", "Syncing…"), or a banner with a Reconnect link when Google needs
  * it. Nothing for a native mailbox.
  */
-import { Mail, RefreshCw, TriangleAlert } from "lucide-react";
+import { EnvelopeSimpleIcon as Mail, ArrowClockwiseIcon as RefreshCw, WarningIcon as TriangleAlert } from "@phosphor-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { useGmailSync } from "~/hooks/useGmailSync";

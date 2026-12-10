@@ -307,3 +307,36 @@ describe("label rows go with deleted mail and deleted labels", () => {
 		expect(inbox.emails.map((e) => [e.id, e.labels.map((l) => l.name)])).toEqual([[id, ["Keep"]]]);
 	});
 });
+
+describe("display names on list rows", () => {
+	it("the folder listing and the search name the people in each row from their mail's From header", async () => {
+		const address = await newMailbox();
+		const stub = labeledMailbox(testEnv, address);
+		const named = crypto.randomUUID();
+		await stub.createEmail(
+			Folders.INBOX,
+			{
+				id: named,
+				subject: "Kettle arrived cracked",
+				sender: "priya@harbor.example",
+				recipient: address,
+				date: new Date().toISOString(),
+				body: "<p>Could I get a refund?</p>",
+				thread_id: named,
+				raw_headers: JSON.stringify([{ key: "from", value: "Priya Nair <priya@harbor.example>" }]),
+			},
+			[],
+		);
+		const bare = await addEmail(address, { subject: "No name on this one", minutesAgo: 3 });
+
+		type Named = Row & { names?: Record<string, string> };
+		const inbox = await json<{ emails: Named[] }>("GET", `${base(address)}/emails?folder=inbox&threaded=true`);
+		const byId = Object.fromEntries(inbox.emails.map((e) => [e.id, e]));
+		expect(byId[named]!.names).toEqual({ "priya@harbor.example": "Priya Nair" });
+		expect(byId[bare]!.names).toBeUndefined();
+
+		const found = await json<{ results?: Named[]; emails?: Named[] }>("GET", `${base(address)}/search?q=kettle`);
+		const hits = found.results ?? found.emails ?? [];
+		expect(hits.find((e) => e.id === named)?.names).toEqual({ "priya@harbor.example": "Priya Nair" });
+	});
+});

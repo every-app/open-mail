@@ -1,10 +1,13 @@
-import { Pencil } from "lucide-react";
-import type { ReactNode } from "react";
-import { Button } from "~/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
+import { PencilSimpleIcon } from "@phosphor-icons/react";
+import type { ComponentType, ReactNode } from "react";
+import { Btn, SectionMessage } from "~/components/optic";
 import { useUIStore } from "~/hooks/useUIStore";
 
-/** An empty list: icon, title, the helpful copy, and Compose where it helps. */
+/**
+ * An empty list, in the list's panel under its head: Optic's section message
+ * (the icon on the title's line, a sentence, the action on the text edge),
+ * with Compose where writing is the way to fill it.
+ */
 export function ListEmpty({
 	icon,
 	title,
@@ -12,30 +15,35 @@ export function ListEmpty({
 	showCompose = false,
 	children,
 }: {
-	icon: ReactNode;
+	icon: ComponentType<{ "aria-hidden"?: boolean }>;
 	title: string;
 	description?: ReactNode;
 	showCompose?: boolean;
 	children?: ReactNode;
 }) {
 	return (
-		<Empty className="py-20">
-			<EmptyHeader>
-				<EmptyMedia variant="icon">{icon}</EmptyMedia>
-				<EmptyTitle>{title}</EmptyTitle>
-				{description && <EmptyDescription>{description}</EmptyDescription>}
-			</EmptyHeader>
-			{(showCompose || children) && (
-				<EmptyContent>
-					{children}
-					{showCompose && (
-						<Button onClick={() => useUIStore.getState().openCompose()}>
-							<Pencil />
-							Compose
-						</Button>
-					)}
-				</EmptyContent>
-			)}
-		</Empty>
+		<SectionMessage
+			icon={icon}
+			title={title}
+			divider
+			actions={
+				showCompose || children ? (
+					<>
+						{children}
+						{showCompose ? (
+							<Btn
+								variant="secondary"
+								icon={<PencilSimpleIcon aria-hidden />}
+								onClick={() => useUIStore.getState().openCompose()}
+							>
+								Compose
+							</Btn>
+						) : null}
+					</>
+				) : undefined
+			}
+		>
+			{description}
+		</SectionMessage>
 	);
 }

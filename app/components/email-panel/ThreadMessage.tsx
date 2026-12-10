@@ -2,14 +2,13 @@
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
-import { ChevronDown, Code, Forward, MoreVertical, Paperclip, Reply, ReplyAll, Star, Trash2 } from "lucide-react";
+import { CaretDownIcon as ChevronDown, CodeIcon as Code, ArrowBendUpRightIcon as Forward, DotsThreeVerticalIcon as MoreVertical, PaperclipIcon as Paperclip, ArrowBendUpLeftIcon as Reply, ArrowBendDoubleUpLeftIcon as ReplyAll, StarIcon as Star, TrashIcon as Trash2 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import EmailAttachmentList from "~/components/EmailAttachmentList";
 import EmailIframe from "~/components/EmailIframe";
 import { IconTooltip } from "~/components/conversation/IconTooltip";
 import { isSelf, relativeTime, senderPerson, shortRecipients } from "~/components/conversation/people";
 import { SenderAvatar } from "~/components/conversation/SenderAvatar";
-import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -58,18 +57,62 @@ function isPlainMail(html: string): boolean {
 	return !/<(table|img|font|center|svg|style)\b|\b(bgcolor|background)\s*=|(^|[\s;"'])(color|background(-color)?)\s*:/i.test(html);
 }
 
-/** Plain mail, styled inline: the message iframe takes no stylesheet of ours. */
+/**
+ * Plain mail, styled inline (the message frame takes no stylesheet of ours):
+ * Optic's body type (Instrument Sans, 13/20) in its ink on no background, so
+ * it sits on the conversation's glass.
+ */
 function readableMail(html: string, dark: boolean): string {
+	const ink = dark ? "#e9edf1" : "#0e1318";
+	const quiet = dark ? "#a9b3be" : "#3d4652";
+	const rule = dark ? "rgba(255,255,255,0.16)" : "rgba(20,36,52,0.18)";
+	const link = dark ? "#86b4ff" : "#1a5fd8";
 	const spaced = html
-		.replace(/<p(\s[^>]*)?>/gi, (_m, attrs = "") => `<p${attrs} style="margin:0 0 0.85em">`)
+		.replace(/<p(\s[^>]*)?>/gi, (_m, attrs = "") => `<p${attrs} style="margin:0 0 10px">`)
+		.replace(/<a(\s[^>]*)?>/gi, (_m, attrs = "") => `<a${attrs} style="color:${link}">`)
 		.replace(/<blockquote(\s[^>]*)?>/gi, (_m, attrs = "") =>
-			`<blockquote${attrs} style="margin:0.85em 0;padding-left:1em;border-left:3px solid ${dark ? "#4b4b4b" : "#d4d4d4"};color:${dark ? "#a3a3a3" : "#6b6b6b"}">`,
+			`<blockquote${attrs} style="margin:10px 0;padding-left:12px;border-left:3px solid ${rule};color:${quiet}">`,
 		);
-	const color = dark ? "#e6e6e6" : "#1f1f1f";
-	// The card's color (--card: oklch(23% 0 0) dark, white light), over the
-	// iframe's own white page; at least the frame's height, so none shows below.
-	const background = dark ? "#1d1d1d" : "#ffffff";
-	return `<div style="display:flow-root;min-height:100vh;font-size:15px;line-height:1.65;color:${color};background:${background}">${spaced}</div>`;
+	return `<div style="display:flow-root;font-family:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:20px;color:${ink}">${spaced}</div>`;
+}
+
+/**
+ * The app's font for the message frame, which loads nothing from the network:
+ * its Latin file as a data URL, fetched once. The full stop gets a face of its
+ * own, as in optic.css, so "e." and "o." in addresses don't kern together.
+ * Empty if the file can't be read (the frame then uses the system font).
+ */
+const LATIN =
+	"U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
+let mailFontCss: string | null = null;
+let mailFont: Promise<string> | null = null;
+function loadMailFont(): Promise<string> {
+	mailFont ??= fetch("/fonts/instrument-sans-latin.woff2")
+		.then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`font ${res.status}`))))
+		.then((buffer) => {
+			let binary = "";
+			const bytes = new Uint8Array(buffer);
+			for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+			const url = `data:font/woff2;base64,${btoa(binary)}`;
+			const face = (range: string) =>
+				`@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:400 700;src:url("${url}") format("woff2");unicode-range:${range}}`;
+			return face(LATIN) + face("U+002E");
+		})
+		.catch(() => "")
+		.then((css) => (mailFontCss = css));
+	return mailFont;
+}
+function useMailFont(): string | null {
+	const [css, setCss] = useState(mailFontCss);
+	useEffect(() => {
+		if (css !== null) return;
+		let live = true;
+		void loadMailFont().then((loaded) => live && setCss(loaded));
+		return () => {
+			live = false;
+		};
+	}, [css]);
+	return css;
 }
 
 function useIsDark(): boolean {
@@ -93,12 +136,19 @@ function MessageBody({ email, mailboxId }: { email: Email; mailboxId?: string })
 	const body = useInlineImages(html, mailboxId, email.id, email.attachments);
 	const dark = useIsDark();
 	const plain = isPlainMail(html);
-	// Designed mail is written for a white page: in dark mode it keeps one, inset.
-	return (
-		// Plain mail: the frame's last pixel row and column are clipped, where rounding at
-		// fractional zoom would show a hairline of the iframe's white page.
-		<div className={cn(plain ? "overflow-hidden [&>iframe]:-mb-px [&>iframe]:w-[calc(100%+1px)]" : "dark:rounded-lg dark:bg-white dark:p-4")}>
-			<EmailIframe body={plain ? readableMail(body, dark) : body} autoSize />
+	const fontCss = useMailFont();
+	// Plain mail sits on the glass in the app's ink and type (once the font is
+	// read, so it doesn't redraw); designed mail keeps the white page it was
+	// made for, framed, in both themes.
+	return plain ? (
+		<div className="o-conv-plain">
+			{fontCss === null ? null : (
+				<EmailIframe body={readableMail(body, dark)} autoSize canvas={dark ? "dark" : "light"} fontCss={fontCss} />
+			)}
+		</div>
+	) : (
+		<div className="o-conv-designed">
+			<EmailIframe body={body} autoSize />
 		</div>
 	);
 }
@@ -121,7 +171,7 @@ function MessageDate({ date, short }: { date: string; short?: boolean }) {
 	return (
 		<Tooltip>
 			<TooltipTrigger
-				render={<span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground" />}
+				render={<span className="o-conv-date" />}
 			>
 				{short ? formatListDate(date) : formatDetailDate(date)}
 			</TooltipTrigger>
@@ -134,8 +184,8 @@ function DetailRow({ label, value }: { label: string; value?: string | null }) {
 	if (!value) return null;
 	return (
 		<>
-			<dt className="text-right text-muted-foreground">{label}:</dt>
-			<dd className="min-w-0 break-words text-foreground">{value}</dd>
+			<dt>{label}:</dt>
+			<dd>{value}</dd>
 		</>
 	);
 }
@@ -170,20 +220,24 @@ export default function ThreadMessage({
 			<button
 				type="button"
 				onClick={onToggleExpand}
-				className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-5"
+				className="o-conv-row"
+				data-unread={!email.read ? "" : undefined}
 				aria-expanded={false}
 				aria-label={`Expand message from ${sender.name}`}
 			>
-				<SenderAvatar sender={email.sender} name={sender.hasName ? sender.name : undefined} self={sender.self} />
+				<SenderAvatar
+					sender={email.sender}
+					name={sender.hasName ? sender.name : undefined}
+					self={sender.self}
+					className="o-conv-avatar"
+				/>
 				{/* One line from sm up; sender over snippet on phones. */}
-				<span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-4">
-					<span className={cn("truncate text-sm sm:w-40 sm:shrink-0", !email.read ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>
-						{sender.name}
-					</span>
-					<span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{snippetOf(email)}</span>
+				<span className="o-conv-row-text">
+					<span className="o-conv-name">{sender.name}</span>
+					<span className="o-conv-snippet">{snippetOf(email)}</span>
 				</span>
-				{hasAttachments && <Paperclip className="size-3.5 shrink-0 text-muted-foreground" aria-label="Has attachments" />}
-				{email.starred && <Star className="size-3.5 shrink-0 fill-warning text-warning" aria-label="Starred" />}
+				{hasAttachments && <Paperclip className="o-conv-mark" aria-label="Has attachments" />}
+				{email.starred && <Star weight="fill" className="o-conv-mark o-conv-star-on" aria-label="Starred" />}
 				<MessageDate date={email.date} short />
 			</button>
 		);
@@ -192,13 +246,13 @@ export default function ThreadMessage({
 	const recipients = shortRecipients(email.recipient, email.cc, selfAddress);
 
 	return (
-		<article className="px-4 pt-4 pb-5 sm:px-5" aria-label={`Message from ${sender.name}`}>
-			<div className="flex items-start gap-3">
+		<article className="o-conv-msg" aria-label={`Message from ${sender.name}`}>
+			<div className="o-conv-msg-row">
 				<SenderAvatar
 					sender={email.sender}
 					name={sender.hasName ? sender.name : undefined}
 					self={sender.self}
-					className="size-9"
+					className="o-conv-avatar"
 				/>
 				<div className="min-w-0 flex-1">
 					<div className="flex items-start gap-2">
@@ -208,10 +262,8 @@ export default function ThreadMessage({
 							onClick={canCollapse ? onToggleExpand : undefined}
 						>
 							<div className="flex min-w-0 items-baseline gap-2">
-								<span className="truncate text-[0.9375rem] leading-5 font-semibold text-foreground">{sender.name}</span>
-								{sender.hasName && (
-									<span className="hidden truncate text-xs text-muted-foreground sm:inline">{sender.address}</span>
-								)}
+								<span className="o-conv-name o-conv-name-lg">{sender.name}</span>
+								{sender.hasName && <span className="o-conv-addr">{sender.address}</span>}
 							</div>
 							{recipients && (
 								<button
@@ -220,33 +272,41 @@ export default function ThreadMessage({
 										e.stopPropagation();
 										setShowDetails((v) => !v);
 									}}
-									className="-ml-1 mt-0.5 flex max-w-full items-center gap-0.5 rounded px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+									className="o-conv-to"
 									aria-expanded={showDetails}
 									aria-label={showDetails ? "Hide details" : "Show details"}
 								>
 									<span className="truncate">{recipients}</span>
-									<ChevronDown className={cn("size-3.5 shrink-0 transition-transform", showDetails && "rotate-180")} />
+									<ChevronDown aria-hidden className={cn("o-conv-to-caret", showDetails && "rotate-180")} />
 								</button>
 							)}
 						</div>
-						<div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-0.5 text-muted-foreground">
-							<span className="mr-1.5 hidden sm:inline">
+						<div className="o-conv-msg-acts">
+							<span className="o-conv-msg-date">
 								<MessageDate date={email.date} />
 							</span>
 							<IconTooltip label={email.starred ? "Starred" : "Not starred"}>
-								<Button variant="ghost" size="icon-sm" onClick={onToggleStar} aria-label={email.starred ? "Unstar message" : "Star message"} aria-pressed={email.starred}>
-									<Star className={cn(email.starred && "fill-warning text-warning")} />
-								</Button>
+								<button
+									type="button"
+									className="o-btn o-btn-quiet o-sm o-icon-btn"
+									onClick={onToggleStar}
+									aria-label={email.starred ? "Unstar message" : "Star message"}
+									aria-pressed={email.starred}
+								>
+									<Star weight={email.starred ? "fill" : "regular"} className={cn(email.starred && "o-conv-star-on")} aria-hidden />
+								</button>
 							</IconTooltip>
 							<IconTooltip label="Reply">
-								<Button variant="ghost" size="icon-sm" onClick={onReply} aria-label="Reply">
-									<Reply />
-								</Button>
+								<button type="button" className="o-btn o-btn-quiet o-sm o-icon-btn" onClick={onReply} aria-label="Reply">
+									<Reply aria-hidden />
+								</button>
 							</IconTooltip>
 							<DropdownMenu>
 								<IconTooltip label="More">
-									<DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="More message actions" />}>
-										<MoreVertical />
+									<DropdownMenuTrigger
+										render={<button type="button" className="o-btn o-btn-quiet o-sm o-icon-btn" aria-label="More message actions" />}
+									>
+										<MoreVertical aria-hidden weight="bold" />
 									</DropdownMenuTrigger>
 								</IconTooltip>
 								<DropdownMenuContent align="end" className="w-48">
@@ -277,7 +337,7 @@ export default function ThreadMessage({
 					</div>
 
 					{showDetails && (
-						<dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+						<dl className="o-conv-details">
 							<DetailRow label="from" value={email.sender} />
 							<DetailRow label="to" value={email.recipient} />
 							<DetailRow label="cc" value={email.cc} />
@@ -287,7 +347,7 @@ export default function ThreadMessage({
 						</dl>
 					)}
 
-					<div className="mt-4">
+					<div className="o-conv-body">
 						<MessageBody email={email} mailboxId={mailboxId} />
 					</div>
 
@@ -296,7 +356,7 @@ export default function ThreadMessage({
 						emailId={email.id}
 						attachments={email.attachments}
 						onPreviewImage={onPreviewImage}
-						className="mt-4 border-t border-border pt-3"
+						className="o-conv-files"
 						showHeading
 					/>
 					<GmailOnly>

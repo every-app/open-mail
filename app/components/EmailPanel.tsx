@@ -3,13 +3,17 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Forward, MailX, Reply, ReplyAll, Star } from "lucide-react";
+import {
+	ArrowBendDoubleUpLeftIcon as ReplyAll,
+	ArrowBendUpLeftIcon as Reply,
+	ArrowBendUpRightIcon as Forward,
+	EnvelopeSimpleIcon as MailX,
+} from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Folders, getFolderDisplayName } from "shared/folders";
 import { toast } from "sonner";
 import { DraftCard } from "~/components/conversation/DraftCard";
-import { IconTooltip } from "~/components/conversation/IconTooltip";
 import { InlineReply } from "~/components/conversation/InlineReply";
 import { isSelf } from "~/components/conversation/people";
 import EmailPanelDialogs from "~/components/email-panel/EmailPanelDialogs";
@@ -19,21 +23,16 @@ import ThreadMessage from "~/components/email-panel/ThreadMessage";
 import GmailOnly from "~/components/gmail/GmailOnly";
 import { GmailDraftButton } from "~/components/gmail/GmailMessageExtras";
 import { LabelChip } from "~/components/labels/LabelChip";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "~/components/ui/alert-dialog";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
-import { Skeleton } from "~/components/ui/skeleton";
+import { Btn, ConfirmAction, PageFrame, PageHead, Panel, SectionMessage } from "~/components/optic";
 import { type ConversationRef, useConversationActions } from "~/hooks/useConversationActions";
 import { useHotkeys } from "~/hooks/useHotkeys";
 import { useMailRoute } from "~/hooks/useMailRoute";
 import { type ComposeMode, type ComposeOptions, useUIStore } from "~/hooks/useUIStore";
-import { cn } from "~/lib/cn";
 import { mailboxDisplayName, splitEmailList, toEmailListValue } from "~/lib/utils";
 import { queryKeys } from "~/queries/keys";
 import { useDeleteEmail, useEmail, useReplyToEmail, useSendEmail, useThreadReplies } from "~/queries/emails";
 import { useFolders } from "~/queries/folders";
-import { useSetThreadLabels } from "~/queries/labels";
+import { useLabels, useSetThreadLabels } from "~/queries/labels";
 import { useMailbox } from "~/queries/mailboxes";
 import api from "~/services/api";
 import type { Email, Folder, Mailbox } from "~/types";
@@ -41,57 +40,79 @@ import type { Email, Folder, Mailbox } from "~/types";
 /** Collapsed messages in the middle of a thread beyond this fold into "N older messages". */
 const MAX_VISIBLE_COLLAPSED = 4;
 
-function EmailPanelSkeleton() {
+/**
+ * The way back: the list the conversation was opened from, named as its
+ * page is ("Inbox", "Starred", "Search", a label), leading the title row.
+ */
+function useListName(folderName: string): string {
+	const { mailboxId, labelId, folder } = useMailRoute();
+	const [params] = useSearchParams();
+	const { data: labels } = useLabels(labelId ? mailboxId : undefined);
+	if (labelId) return labels?.find((l) => l.id === labelId)?.name ?? "Label";
+	if (!folder) return params.get("q")?.trim() === "is:starred" ? "Starred" : "Search";
+	return folderName;
+}
+
+/** The page while the conversation loads: its title row and a message, ghosted. */
+function EmailPanelSkeleton({ listName, onBack }: { listName: string; onBack: () => void }) {
 	return (
-		<div className="flex h-full flex-col" aria-busy aria-label="Loading conversation">
-			<div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-				{Array.from({ length: 6 }, (_, i) => (
-					<Skeleton key={i} className="size-7 rounded-md" />
-				))}
-			</div>
-			<div className="w-full px-1 pt-5 sm:px-3 md:pt-6">
-				<div className="mb-5 space-y-3 px-1 sm:px-2">
-					<Skeleton className="h-7 w-2/3 max-w-xl" />
-					<Skeleton className="h-5 w-24" />
-				</div>
-				<div className="rounded-xl border border-border bg-card px-4 py-4 shadow-xs sm:px-5">
+		<PageFrame
+			head={
+				<PageHead
+					parent={
+						<button type="button" className="o-crumb-link" onClick={onBack}>
+							{listName}
+						</button>
+					}
+					title={<span className="o-ghost" style={{ width: 280, height: 12, maxWidth: "50vw" }} />}
+				/>
+			}
+		>
+			<Panel className="o-conv" as="div">
+				<div className="o-conv-msg" aria-busy aria-label="Loading conversation">
 					<div className="flex items-center gap-3">
-						<Skeleton className="size-9 rounded-full" />
-						<div className="flex-1 space-y-2">
-							<Skeleton className="h-3.5 w-48" />
-							<Skeleton className="h-3 w-28" />
-						</div>
-						<Skeleton className="h-3 w-24" />
+						<span className="o-avatar o-ghost" style={{ width: 36, height: 36 }} />
+						<span className="flex flex-1 flex-col gap-2">
+							<span className="o-ghost" style={{ width: 180 }} />
+							<span className="o-ghost" style={{ width: 120 }} />
+						</span>
 					</div>
-					<div className="mt-5 space-y-2.5 pl-12">
-						<Skeleton className="h-3 w-full" />
-						<Skeleton className="h-3 w-11/12" />
-						<Skeleton className="h-3 w-4/6" />
-						<Skeleton className="h-3 w-3/4" />
+					<div className="o-conv-body flex flex-col gap-3">
+						<span className="o-ghost" style={{ width: "92%" }} />
+						<span className="o-ghost" style={{ width: "84%" }} />
+						<span className="o-ghost" style={{ width: "60%" }} />
 					</div>
 				</div>
-			</div>
-		</div>
+			</Panel>
+		</PageFrame>
 	);
 }
 
-function ConversationNotFound({ onBack }: { onBack: () => void }) {
+function ConversationNotFound({ listName, onBack }: { listName: string; onBack: () => void }) {
 	return (
-		<Empty className="h-full">
-			<EmptyHeader>
-				<EmptyMedia variant="icon">
-					<MailX />
-				</EmptyMedia>
-				<EmptyTitle>Conversation not found</EmptyTitle>
-				<EmptyDescription>This conversation doesn't exist or was deleted.</EmptyDescription>
-			</EmptyHeader>
-			<EmptyContent>
-				<Button variant="outline" onClick={onBack}>
-					<ArrowLeft />
-					Back to list
-				</Button>
-			</EmptyContent>
-		</Empty>
+		<PageFrame
+			head={
+				<PageHead
+					parent={
+						<button type="button" className="o-crumb-link" onClick={onBack}>
+							{listName}
+						</button>
+					}
+					title="Conversation not found"
+				/>
+			}
+		>
+			<Panel as="div">
+				<SectionMessage
+					icon={MailX}
+					size="page"
+					title="This conversation doesn't exist"
+					actions={<Btn onClick={onBack}>Back to {listName}</Btn>}
+				>
+					It may have been deleted, or the link is wrong.
+				</SectionMessage>
+			</Panel>
+		</PageFrame>
 	);
 }
 
@@ -204,6 +225,7 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 	const folderId = folder ?? email?.folder_id ?? Folders.INBOX;
 	const moveToFolders = useMemo(() => folders.filter((f) => f.id !== folderId && f.id !== Folders.DRAFT && f.id !== Folders.SENT), [folders, folderId]);
 	const folderName = folders.find((f) => f.id === folderId)?.name ?? getFolderDisplayName(folderId);
+	const listName = useListName(folderName);
 
 	const ref: ConversationRef | null = email
 		? { id: email.id, thread_id: email.thread_id, thread_count: Math.max(messages.length, 1) }
@@ -381,9 +403,9 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 		{ enabled: Boolean(email) && !dialogOpen },
 	);
 
-	if (leavingDraft) return <EmailPanelSkeleton />;
-	if (isError) return <ConversationNotFound onBack={backToList} />;
-	if (isPending || !email) return <EmailPanelSkeleton />;
+	if (leavingDraft) return <EmailPanelSkeleton listName={listName} onBack={backToList} />;
+	if (isError) return <ConversationNotFound listName={listName} onBack={backToList} />;
+	if (isPending || !email) return <EmailPanelSkeleton listName={listName} onBack={backToList} />;
 
 	const selfName = mailboxDisplayName(currentMailbox, mailboxId);
 	const canReplyAll = lastReceived
@@ -392,129 +414,117 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 	// A draft open in the inline reply or the compose window (popped out) shows there, not as a card too.
 	const shownDrafts = drafts.filter((d) => d.id !== composerDraftId && d.id !== windowDraftId);
 
+	const labelChips =
+		labels.length > 0 ? (
+			<span className="o-conv-labels">
+				{labels.map((label) => (
+					<LabelChip
+						key={label.id}
+						label={label}
+						onRemove={() =>
+							setThreadLabels.mutate(
+								{ mailboxId, threadKey, remove: [label.id] },
+								{ onError: () => toast.error("Couldn't remove the label. Try again.") },
+							)
+						}
+					/>
+				))}
+			</span>
+		) : undefined;
+
 	return (
-		<div className="flex h-full min-h-0 flex-col bg-card">
-			<EmailPanelToolbar
-				mailboxId={mailboxId}
-				folderId={folderId}
-				moveToFolders={moveToFolders}
-				labelTarget={{ threadKey, labels }}
-				labelPickerOpen={labelPickerOpen}
-				onLabelPickerOpenChange={setLabelPickerOpen}
-				listPosition={listPosition}
-				onBack={backToList}
-				onArchive={archive}
-				onMoveToInbox={moveToInbox}
-				onSpam={spam}
-				onNotSpam={notSpam}
-				onTrash={trash}
-				onDeleteForever={() => setConfirmDeleteForever(true)}
-				onMarkUnread={markUnread}
-				onMove={moveTo}
-				onShowOriginal={() => setSourceViewEmail(latest ?? email)}
-			/>
-
-			<div className="min-h-0 flex-1 overflow-y-auto">
-				{/* The pane's full width, as Gmail: the subject, the messages, drafts and the reply. */}
-				<div className="w-full px-1 pt-5 pb-24 sm:px-3 md:pt-6">
-					<header className="mb-5 flex items-start gap-3 px-4 sm:px-5">
-						<div className="min-w-0 flex-1">
-							<h1 className="text-xl leading-tight font-semibold tracking-tight text-foreground [overflow-wrap:anywhere] md:text-2xl">
-								{email.subject || "(no subject)"}
-							</h1>
-							<div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-								<Badge variant="secondary">{folderName}</Badge>
-								{labels.map((label) => (
-									<LabelChip
-										key={label.id}
-										label={label}
-										onRemove={() =>
-											setThreadLabels.mutate(
-												{ mailboxId, threadKey, remove: [label.id] },
-												{ onError: () => toast.error("Couldn't remove the label. Try again.") },
-											)
-										}
-									/>
-								))}
-								{messages.length > 1 && (
-									<span className="ml-1 text-xs text-muted-foreground">{messages.length} messages</span>
-								)}
-							</div>
-						</div>
-						<IconTooltip label={conversationStarred ? "Starred" : "Not starred"}>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								onClick={toggleConversationStar}
-								aria-label={conversationStarred ? "Unstar conversation" : "Star conversation"}
-								aria-pressed={conversationStarred}
-								className="text-muted-foreground"
-							>
-								<Star className={cn(conversationStarred && "fill-warning text-warning")} />
-							</Button>
-						</IconTooltip>
-					</header>
-
-					<div className="divide-y divide-border border-y border-border">
-						{rows.map((row) => {
-							if (row.kind === "fold") {
-								return (
-									<button
-										key="fold"
-										type="button"
-										onClick={() => setUnfolded(true)}
-										className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-5"
-										aria-label={`Show ${row.count} older messages`}
-									>
-										<span className="flex size-8 items-center justify-center rounded-full border border-dashed border-border bg-background text-xs">
-											{row.count}
-										</span>
-										{row.count} older messages
-									</button>
-								);
-							}
-							const m = row.email;
-							const index = messages.indexOf(m);
+		<div className="h-full min-h-0">
+			<PageFrame
+				head={
+					<PageHead
+						parent={
+							<button type="button" className="o-crumb-link" onClick={backToList} aria-keyshortcuts="u">
+								{listName}
+							</button>
+						}
+						title={email.subject || "(no subject)"}
+						meta={messages.length > 1 ? `${messages.length} messages` : undefined}
+						description={labelChips}
+						actions={
+							<EmailPanelToolbar
+								mailboxId={mailboxId}
+								folderId={folderId}
+								moveToFolders={moveToFolders}
+								labelTarget={{ threadKey, labels }}
+								labelPickerOpen={labelPickerOpen}
+								onLabelPickerOpenChange={setLabelPickerOpen}
+								listPosition={listPosition}
+								starred={conversationStarred}
+								onToggleStar={toggleConversationStar}
+								onArchive={archive}
+								onMoveToInbox={moveToInbox}
+								onSpam={spam}
+								onNotSpam={notSpam}
+								onTrash={trash}
+								onDeleteForever={() => setConfirmDeleteForever(true)}
+								onMarkUnread={markUnread}
+								onMove={moveTo}
+								onShowOriginal={() => setSourceViewEmail(latest ?? email)}
+							/>
+						}
+					/>
+				}
+			>
+				<Panel className="o-conv" as="div">
+					{rows.map((row) => {
+						if (row.kind === "fold") {
 							return (
-								<ThreadMessage
-									key={m.id}
-									email={m}
-									mailboxId={mailboxId}
-									selfAddress={selfAddress}
-									selfName={selfName}
-									expanded={isExpanded(m, index)}
-									canCollapse={messages.length > 1}
-									onToggleExpand={() => toggleMessage(m.id)}
-									onReply={() => openComposer("reply", m)}
-									onReplyAll={() => openComposer("reply-all", m)}
-									onForward={() => openComposer("forward", m)}
-									onShowOriginal={() => setSourceViewEmail(m)}
-									onDelete={() => void deleteMessage(m)}
-									onToggleStar={() => void actions.setStarred(m, !m.starred)}
-									onPreviewImage={(url, filename) => setPreviewImage({ url, filename })}
-								/>
+								<button
+									key="fold"
+									type="button"
+									onClick={() => setUnfolded(true)}
+									className="o-conv-fold"
+									aria-label={`Show ${row.count} older messages`}
+								>
+									<span className="o-conv-fold-n">{row.count}</span>
+									{row.count} older messages
+								</button>
 							);
-						})}
-						{shownDrafts.map((draft) => (
-							<DraftCard
-								key={draft.id}
-								draft={draft}
+						}
+						const m = row.email;
+						const index = messages.indexOf(m);
+						return (
+							<ThreadMessage
+								key={m.id}
+								email={m}
+								mailboxId={mailboxId}
 								selfAddress={selfAddress}
 								selfName={selfName}
-								isSending={sendingDraftId === draft.id}
-								onEdit={() => editDraft(draft)}
-								onSend={() => void sendDraft(draft)}
-								onDiscard={() => void discardDraft(draft)}
-								extraActions={
-									<GmailOnly>
-										<GmailDraftButton mailboxId={mailboxId} emailId={draft.id} />
-									</GmailOnly>
-								}
+								expanded={isExpanded(m, index)}
+								canCollapse={messages.length > 1}
+								onToggleExpand={() => toggleMessage(m.id)}
+								onReply={() => openComposer("reply", m)}
+								onReplyAll={() => openComposer("reply-all", m)}
+								onForward={() => openComposer("forward", m)}
+								onShowOriginal={() => setSourceViewEmail(m)}
+								onDelete={() => void deleteMessage(m)}
+								onToggleStar={() => void actions.setStarred(m, !m.starred)}
+								onPreviewImage={(url, filename) => setPreviewImage({ url, filename })}
 							/>
-						))}
-					</div>
-
-
+						);
+					})}
+					{shownDrafts.map((draft) => (
+						<DraftCard
+							key={draft.id}
+							draft={draft}
+							selfAddress={selfAddress}
+							selfName={selfName}
+							isSending={sendingDraftId === draft.id}
+							onEdit={() => editDraft(draft)}
+							onSend={() => void sendDraft(draft)}
+							onDiscard={() => void discardDraft(draft)}
+							extraActions={
+								<GmailOnly>
+									<GmailDraftButton mailboxId={mailboxId} emailId={draft.id} />
+								</GmailOnly>
+							}
+						/>
+					))}
 					{composer ? (
 						<InlineReply
 							key={`${composer.mode}:${composer.originalEmail?.id ?? ""}:${composer.draftEmail?.id ?? ""}`}
@@ -523,28 +533,27 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 							onClose={closeComposer}
 							onDraftIdChange={setComposerDraftId}
 						/>
-					) : (
-						messages.length > 0 && (
-							<div className="mt-5 flex flex-wrap gap-2 pl-4 sm:pl-[4.25rem]">
-								<Button variant="outline" className="rounded-full px-4" onClick={() => openComposer("reply")}>
-									<Reply />
-									Reply
-								</Button>
-								{canReplyAll && (
-									<Button variant="outline" className="rounded-full px-4" onClick={() => openComposer("reply-all")}>
-										<ReplyAll />
-										Reply all
-									</Button>
-								)}
-								<Button variant="outline" className="rounded-full px-4" onClick={() => openComposer("forward")}>
-									<Forward />
-									Forward
-								</Button>
-							</div>
-						)
-					)}
-				</div>
-			</div>
+					) : null}
+				</Panel>
+
+				{composer ? null : (
+					messages.length > 0 && (
+						<div className="o-conv-reply">
+							<Btn icon={<Reply aria-hidden />} onClick={() => openComposer("reply")} aria-keyshortcuts="r">
+								Reply
+							</Btn>
+							{canReplyAll && (
+								<Btn icon={<ReplyAll aria-hidden />} onClick={() => openComposer("reply-all")} aria-keyshortcuts="a">
+									Reply all
+								</Btn>
+							)}
+							<Btn icon={<Forward aria-hidden />} onClick={() => openComposer("forward")} aria-keyshortcuts="f">
+								Forward
+							</Btn>
+						</div>
+					)
+				)}
+			</PageFrame>
 
 			<EmailPanelDialogs
 				sourceViewEmail={sourceViewEmail}
@@ -553,22 +562,17 @@ export default function EmailPanel({ emailId }: { emailId: string }) {
 				onClosePreview={() => setPreviewImage(null)}
 			/>
 
-			<AlertDialog open={confirmDeleteForever} onOpenChange={setConfirmDeleteForever}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete forever?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This conversation will be deleted permanently. This can't be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction variant="destructive" onClick={deleteForever}>
-							Delete forever
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{confirmDeleteForever ? (
+				<ConfirmAction
+					title={`Delete "${email.subject?.trim() || "(no subject)"}" forever?`}
+					confirmLabel="Delete forever"
+					onClose={() => setConfirmDeleteForever(false)}
+					onConfirm={deleteForever}
+				>
+					{messages.length > 1 ? `All ${messages.length} messages in this conversation are` : "This conversation is"}{" "}
+					removed for good. This can't be undone.
+				</ConfirmAction>
+			) : null}
 		</div>
 	);
 }

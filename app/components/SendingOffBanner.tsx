@@ -3,10 +3,8 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { useQuery } from "@tanstack/react-query";
-import { TriangleAlert } from "lucide-react";
 import { useParams } from "react-router";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import { cn } from "~/lib/cn";
+import { Note } from "~/components/optic";
 import { queryKeys } from "~/queries/keys";
 import api, { meQuery } from "~/services/api";
 
@@ -38,26 +36,24 @@ export default function SendingOffBanner({ className }: { className?: string } =
 		<>
 			This mail can't go out until a mail domain is allowed. In the app's
 			directory run{" "}
-			<code className="font-mono [overflow-wrap:anywhere]">
-				{`pnpm everyapp email set --sender '*@${domain}'`}
-			</code>
+			<code className="o-code">{`pnpm everyapp email set --sender '*@${domain}'`}</code>
 			. You can still save it as a draft.
 		</>
 	) : (
 		<>
 			This mail can't go out until the gateway's email sender is set:{" "}
-			<code className="font-mono [overflow-wrap:anywhere]">
-				pnpm everyapp secret set EMAIL_FROM EMAIL_FROM_NAME
-			</code>
+			<code className="o-code">pnpm everyapp secret set EMAIL_FROM EMAIL_FROM_NAME</code>
 			. You can still save it as a draft.
 		</>
 	);
 
 	return (
-		<Alert variant="warning" className={cn("text-xs", className)}>
-			<TriangleAlert />
-			<AlertTitle className="text-sm">Sending is off</AlertTitle>
-			<AlertDescription className="text-xs text-foreground/80">{description}</AlertDescription>
-		</Alert>
+		<div className={className}>
+			<Note tone="warn">
+				<p>
+					<b>Sending is off.</b> {description}
+				</p>
+			</Note>
+		</div>
 	);
 }

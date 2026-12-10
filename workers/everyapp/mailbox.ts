@@ -23,6 +23,7 @@ import { MailboxDO as UpstreamMailboxDO } from "../durableObject";
 import { applyMigrations, type Migration } from "../durableObject/migrations";
 import { Folders } from "../../shared/folders";
 import type { Env } from "../types";
+import { displayNameOf, rowAddresses } from "./sender-names";
 import {
 	type Label,
 	type LabelColor,
@@ -128,6 +129,8 @@ export interface EmailListRow extends WithLabels {
 	participants?: string;
 	needs_reply?: boolean;
 	has_draft?: boolean;
+	/** Display names by address, for the addresses in this row that have one (listings and search only). */
+	names?: Record<string, string>;
 }
 
 /** A message of getThreadEmails(): the whole row, with its attachments. */
@@ -419,7 +422,7 @@ export class MailboxDO extends UpstreamMailboxDO {
 			needs_reply: false,
 			has_draft: !!row.has_draft,
 		}));
-		return this.#withLabels(emails as Omit<EmailListRow, "labels">[]);
+		return this.#withNames(await this.#withLabels(emails as Omit<EmailListRow, "labels">[]));
 	}
 
 	/** The number of a label's conversations, as getThreadedEmailsByLabel() lists them. */
@@ -478,7 +481,9 @@ export class MailboxDO extends UpstreamMailboxDO {
 				),
 			].map((r) => r.k),
 		);
-		return this.#withLabels(rows.map((row) => ({ ...row, has_draft: row.has_draft || withDraft.has(conversationKey(row)) })));
+		return this.#withNames(
+			await this.#withLabels(rows.map((row) => ({ ...row, has_draft: row.has_draft || withDraft.has(conversationKey(row)) }))),
+		);
 	}
 
 	override async getEmail(id: string): Promise<(NonNullable<UpstreamResult<"getEmail">> & WithLabels) | null> {
@@ -492,7 +497,9 @@ export class MailboxDO extends UpstreamMailboxDO {
 	}
 
 	override async searchEmails(options: SearchOptions & { page?: number; limit?: number }): Promise<EmailListRow[]> {
-		if (!options.label_id) return this.#withLabels((await super.searchEmails(options)) as Omit<EmailListRow, "labels">[]);
+		if (!options.label_id) {
+			return this.#withNames(await this.#withLabels((await super.searchEmails(options)) as Omit<EmailListRow, "labels">[]));
+		}
 		const { page = 1, limit: rawLimit = 25 } = options;
 		const limit = Math.min(Math.max(rawLimit, 1), 100);
 		const { conditions, params } = searchConditions(options, "e");
@@ -510,8 +517,10 @@ export class MailboxDO extends UpstreamMailboxDO {
 			ORDER BY e.date DESC LIMIT ?${params.length - 1} OFFSET ?${params.length}`,
 			...params,
 		);
-		return this.#withLabels(
-			[...rows].map((row: any) => ({ ...row, read: !!row.read, starred: !!row.starred })) as Omit<EmailListRow, "labels">[],
+		return this.#withNames(
+			await this.#withLabels(
+				[...rows].map((row: any) => ({ ...row, read: !!row.read, starred: !!row.starred })) as Omit<EmailListRow, "labels">[],
+			),
 		);
 	}
 
@@ -646,6 +655,31 @@ export class MailboxDO extends UpstreamMailboxDO {
 		if (byId) return conversationKey({ id: String(byId.id), thread_id: byId.thread_id as string | null });
 		const byThread = [...this.ctx.storage.sql.exec(`SELECT 1 FROM emails WHERE thread_id = ?1 LIMIT 1`, threadKey)];
 		return byThread.length > 0 ? threadKey : null;
+	}
+
+	/**
+	 * Each listed row with the display names of the people in it: the name on
+	 * the latest message each address sent to or from this mailbox. One query
+	 * per listing, over the page's addresses only.
+	 */
+	#withNames(rows: EmailListRow[]): EmailListRow[] {
+		const addresses = [...new Set(rows.flatMap(rowAddresses))];
+		if (addresses.length === 0) return rows;
+		const names: Record<string, string> = {};
+		for (const row of this.ctx.storage.sql.exec<{ sender: string; raw_headers: string | null }>(
+			`SELECT sender, raw_headers, MAX(date) FROM emails
+			 WHERE raw_headers IS NOT NULL AND LOWER(sender) IN (SELECT value FROM json_each(?1))
+			 GROUP BY LOWER(sender)`,
+			JSON.stringify(addresses),
+		)) {
+			const address = row.sender.toLowerCase();
+			const name = displayNameOf(row.raw_headers, address);
+			if (name) names[address] = name;
+		}
+		return rows.map((row) => {
+			const own = Object.fromEntries(rowAddresses(row).flatMap((a) => (names[a] ? [[a, names[a]]] : [])));
+			return Object.keys(own).length > 0 ? { ...row, names: own } : row;
+		});
 	}
 
 	async #withLabels<T extends Row>(rows: T[]): Promise<(T & WithLabels)[]> {

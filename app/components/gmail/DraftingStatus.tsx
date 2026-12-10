@@ -4,7 +4,7 @@
  * "Couldn't draft a reply" when it failed. The jobs come from the sync poll
  * (useGmailSync seeds them) or `GET …/gmail/drafting`.
  */
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { CircleNotchIcon as LoaderCircle, WarningIcon as TriangleAlert } from "@phosphor-icons/react";
 import { useParams } from "react-router";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useNow } from "~/hooks/useNow";

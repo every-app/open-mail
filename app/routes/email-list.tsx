@@ -3,8 +3,18 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, File, Folder, FolderX, Inbox, OctagonAlert, Send, Tag, Trash2 } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import {
+	ArchiveIcon,
+	FileIcon,
+	FolderDashedIcon,
+	FolderSimpleIcon,
+	PaperPlaneTiltIcon,
+	ProhibitIcon,
+	TagIcon,
+	TrashIcon,
+	TrayIcon,
+} from "@phosphor-icons/react";
+import { type ComponentType, useMemo } from "react";
 import { Link } from "react-router";
 import { Folders, getFolderDisplayName, SYSTEM_FOLDER_IDS } from "shared/folders";
 import EmailPanel from "~/components/EmailPanel";
@@ -12,7 +22,7 @@ import { LabelDot } from "~/components/labels/LabelChip";
 import { ListEmpty } from "~/components/list/ListEmpty";
 import { MailList } from "~/components/list/MailList";
 import { usePageParam } from "~/components/list/usePageParam";
-import { Button } from "~/components/ui/button";
+import { btnClass } from "~/components/optic";
 import { useDocumentTitle } from "~/hooks/useDocumentTitle";
 import { useMailRoute } from "~/hooks/useMailRoute";
 import { folderPath } from "~/lib/mail-paths";
@@ -31,54 +41,53 @@ const NO_EMAILS: Email[] = [];
 const FOLDER_EMPTY_STATES: Record<
 	string,
 	{
-		icon: ReactNode;
+		icon: ComponentType<{ "aria-hidden"?: boolean }>;
 		title: string;
 		description: string | ((address: string) => string);
 		showCompose?: boolean;
 	}
 > = {
 	[Folders.INBOX]: {
-		icon: <Inbox />,
+		icon: TrayIcon,
 		title: "Inbox is empty",
-		description: (address) =>
-			`Mail sent to ${address} lands here, and the agent drafts a reply for you in Drafts.`,
+		description: (address) => `Mail sent to ${address} lands here.`,
 		showCompose: true,
 	},
 	[Folders.SENT]: {
-		icon: <Send />,
+		icon: PaperPlaneTiltIcon,
 		title: "No sent emails",
 		description: "Emails you send will show up here.",
 		showCompose: true,
 	},
 	[Folders.DRAFT]: {
-		icon: <File />,
+		icon: FileIcon,
 		title: "No drafts yet",
 		description:
-			"When mail arrives, the agent drafts a reply here for you to review and send. Anything you save from Compose lands here too.",
+			"Anything you save from Compose lands here, and so do the replies the agent drafts for you to review and send.",
 		showCompose: true,
 	},
 	[Folders.ARCHIVE]: {
-		icon: <Archive />,
+		icon: ArchiveIcon,
 		title: "Archive is empty",
 		description: "Move emails here to keep your inbox clean without deleting them.",
 	},
 	[Folders.TRASH]: {
-		icon: <Trash2 />,
+		icon: TrashIcon,
 		title: "Trash is empty",
 		description: "Move emails here to set them aside. Delete removes them for good.",
 	},
 	[Folders.SPAM]: {
-		icon: <OctagonAlert />,
+		icon: ProhibitIcon,
 		title: "No spam",
 		description: "Mail flagged as spam lands here.",
 	},
 };
 
-function FolderEmpty({ folder, address }: { folder: string; address: string }) {
+function FolderEmpty({ folder, name, address }: { folder: string; name: string; address: string }) {
 	const config = FOLDER_EMPTY_STATES[folder] ?? {
-		icon: <Folder />,
-		title: "No emails",
-		description: "This folder is empty.",
+		icon: FolderSimpleIcon,
+		title: `Nothing in ${name} yet`,
+		description: 'Select conversations in any folder and use "Move to" to file them here.',
 	};
 	return (
 		<ListEmpty
@@ -124,18 +133,18 @@ export default function EmailListRoute() {
 	const address = mailbox?.email ?? mailboxId;
 
 	const refresh = () => {
-		void refetch();
 		void queryClient.invalidateQueries({ queryKey: queryKeys.folders.list(mailboxId) });
 		if (labelId) void queryClient.invalidateQueries({ queryKey: queryKeys.labels.list(mailboxId) });
+		return refetch();
 	};
 
 	const title = label ? (
-		<>
-			<LabelDot color={label.color} className="bg-current!" />
-			<span className="truncate">{label.name}</span>
-		</>
+		<span className="o-mail-title-label">
+			<LabelDot color={label.color} />
+			<span>{label.name}</span>
+		</span>
 	) : (
-		<span className="truncate">{viewName}</span>
+		viewName
 	);
 
 	// A folder slug that names no folder (a stale or mistyped link); system folders always exist.
@@ -147,23 +156,23 @@ export default function EmailListRoute() {
 		!folders.some((f) => f.id === folder);
 
 	const empty = unknownFolder ? (
-		<ListEmpty icon={<FolderX />} title="This folder doesn't exist" description="It may have been deleted, or the link is wrong.">
-			<Button variant="outline" render={<Link to={folderPath(mailboxId, Folders.INBOX)} />} nativeButton={false}>
+		<ListEmpty icon={FolderDashedIcon} title="This folder doesn't exist" description="It may have been deleted, or the link is wrong.">
+			<Link className={btnClass("secondary")} to={folderPath(mailboxId, Folders.INBOX)}>
 				Back to Inbox
-			</Button>
+			</Link>
 		</ListEmpty>
 	) : labelId ? (
 		label || labelsLoading ? (
 			<ListEmpty
-				icon={<Tag />}
+				icon={TagIcon}
 				title="No conversations with this label"
 				description='Select conversations in any folder and use "Label as" (or press l) to add it.'
 			/>
 		) : (
-			<ListEmpty icon={<Tag />} title="This label doesn't exist" description="It may have been renamed or deleted." />
+			<ListEmpty icon={TagIcon} title="This label doesn't exist" description="It may have been renamed or deleted." />
 		)
 	) : (
-		<FolderEmpty folder={folder || Folders.INBOX} address={address} />
+		<FolderEmpty folder={folder || Folders.INBOX} name={typeof viewName === "string" ? viewName : "this folder"} address={address} />
 	);
 
 	return (

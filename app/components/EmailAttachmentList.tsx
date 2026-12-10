@@ -2,16 +2,8 @@
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
-import {
-	Download,
-	File,
-	FileArchive,
-	FileImage,
-	FileSpreadsheet,
-	FileText,
-	type LucideIcon,
-	Paperclip,
-} from "lucide-react";
+import { DownloadSimpleIcon as Download, FileIcon as File, FileZipIcon as FileArchive, FileImageIcon as FileImage, FileXlsIcon as FileSpreadsheet, FileTextIcon as FileText, PaperclipIcon as Paperclip } from "@phosphor-icons/react";
+import type { Icon as LucideIcon } from "@phosphor-icons/react";
 import { IconTooltip } from "~/components/conversation/IconTooltip";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/cn";

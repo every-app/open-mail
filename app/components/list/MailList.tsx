@@ -1,20 +1,8 @@
-import { AlertCircle } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Folders } from "shared/folders";
 import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { Button } from "~/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
-import { Skeleton } from "~/components/ui/skeleton";
+import { Btn, ConfirmAction, PageFrame, PageHead, Panel, SectionMessage, SelectionDock } from "~/components/optic";
 import { useConversationActions } from "~/hooks/useConversationActions";
 import { useHotkeys } from "~/hooks/useHotkeys";
 import { useMailRoute } from "~/hooks/useMailRoute";
@@ -23,9 +11,10 @@ import { cn } from "~/lib/cn";
 import { useFolders } from "~/queries/folders";
 import api from "~/services/api";
 import type { Email, Folder } from "~/types";
-import { type BulkActions, MailListToolbar, type SelectFilter } from "./MailListToolbar";
-import { MailRow } from "./MailRow";
-import { isUnread } from "./participants";
+import { type BulkActions, MailBulkActions, MailListHead, type SelectFilter } from "./MailListToolbar";
+import { MailRow, MailRowGhost } from "./MailRow";
+import { MailSearch } from "./MailSearch";
+import { isUnread, participantsLabel } from "./participants";
 
 /** Folders a conversation can't be moved into by hand. */
 const NOT_MOVE_TARGETS = new Set<string>([Folders.SENT, Folders.DRAFT]);
@@ -65,44 +54,42 @@ async function conversationAnchor(mailboxId: string, draft: Email): Promise<stri
 	return null;
 }
 
+/** The list while it loads: its own rows, ghosted, so nothing moves when mail lands. */
 function ListSkeleton() {
 	return (
-		<div aria-busy aria-label="Loading conversations">
+		<div className="o-tbody o-skeleton" aria-busy aria-label="Loading conversations">
 			{Array.from({ length: 12 }).map((_, i) => (
-				<div key={i} className="flex h-10 items-center gap-3 border-b border-border/70 px-4">
-					<Skeleton className="size-4 rounded-[4px]" />
-					<Skeleton className="size-4 rounded-full" />
-					<Skeleton className="h-3 w-32 lg:w-44" />
-					<Skeleton className="h-3 flex-1" style={{ maxWidth: `${50 + ((i * 17) % 40)}%` }} />
-					<Skeleton className="ml-auto h-3 w-12" />
-				</div>
+				<MailRowGhost key={i} index={i} />
 			))}
 		</div>
 	);
 }
 
-function ListError({ message, onRetry }: { message: string; onRetry: () => void }) {
+function ListError({ message, onRetry }: { message: string | null; onRetry: () => void }) {
 	return (
-		<Empty className="py-20">
-			<EmptyHeader>
-				<EmptyMedia variant="icon" className="bg-destructive/10 text-destructive">
-					<AlertCircle />
-				</EmptyMedia>
-				<EmptyTitle>Couldn't load your mail</EmptyTitle>
-				<EmptyDescription>{message}</EmptyDescription>
-			</EmptyHeader>
-			<EmptyContent>
-				<Button variant="outline" onClick={onRetry}>
-					Retry
-				</Button>
-			</EmptyContent>
-		</Empty>
+		<SectionMessage
+			icon={WarningCircleIcon}
+			tone="bad"
+			title="Couldn't load your mail"
+			divider
+			actions={<Btn onClick={onRetry}>Try again</Btn>}
+		>
+			The list didn't load; nothing in the mailbox has changed.
+			{message ? <span className="o-mail-error-detail">Error: {message}</span> : null}
+		</SectionMessage>
 	);
+}
+
+/** What "Delete forever" names: the conversation's subject, or how many. */
+function deleteTitle(list: Email[]): string {
+	if (list.length !== 1) return `Delete ${list.length} conversations forever?`;
+	const subject = list[0]!.subject?.trim();
+	return subject ? `Delete "${subject}" forever?` : "Delete this conversation forever?";
 }
 
 export interface MailListProps {
 	mailboxId: string;
-	/** The toolbar's title (folder, label with its dot, "Search results for …"). */
+	/** The page's title (folder, label with its dot, "Search", "Starred"). */
 	title: ReactNode;
 	emails: Email[];
 	total: number;
@@ -113,7 +100,8 @@ export interface MailListProps {
 	/** The query failed and there's nothing to show. */
 	error: unknown;
 	isFetching: boolean;
-	onRefresh: () => void;
+	/** Refetches; the Refresh button spins until what it returns settles. */
+	onRefresh: () => unknown;
 	/** Shown when the list is empty. */
 	empty: ReactNode;
 	/** The folder on screen (where actions move conversations out of); none for labels and search. */
@@ -129,10 +117,12 @@ export interface MailListProps {
 }
 
 /**
- * The conversation list's body (docs/UI.md "List", "Keyboard"), shared by
- * folders, labels and search: toolbar, rows, selection, the row and bulk
- * actions, and the list's shortcuts. It sets `listContext` for the
- * conversation view's "3 of 25" and older/newer.
+ * The conversation list page (docs/UI.md "List", "Keyboard"), shared by
+ * folders, labels and search, on Optic's page anatomy: the title row, the
+ * search bar, then one panel with the list's head and its rows; the bulk
+ * actions open in a dock under the page while rows are selected. It owns
+ * selection, the row and bulk actions and the list's shortcuts, and sets
+ * `listContext` for the conversation view's "3 of 25" and older/newer.
  */
 export function MailList({
 	mailboxId,
@@ -144,7 +134,7 @@ export function MailList({
 	onPageChange,
 	isLoading,
 	error,
-	isFetching,
+	isFetching: _isFetching,
 	onRefresh,
 	empty,
 	folder,
@@ -164,6 +154,11 @@ export function MailList({
 	const [overrides, setOverrides] = useState<Overrides>({});
 	const [labelPickerOpen, setLabelPickerOpen] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState<Email[] | null>(null);
+	const [refreshing, setRefreshing] = useState(false);
+	const refresh = () => {
+		setRefreshing(true);
+		void Promise.resolve(onRefresh()).finally(() => setRefreshing(false));
+	};
 
 	const emails = useMemo(
 		() => serverEmails.map((e) => applyOverride(e, overrides[e.id])),
@@ -358,88 +353,100 @@ export function MailList({
 			: null;
 
 	const selectState = selected.size === 0 ? "none" : selected.size >= emails.length ? "all" : "some";
-	const errorMessage = error instanceof Error && error.message ? error.message : "Something went wrong. Try again.";
+	const errorMessage = error instanceof Error && error.message ? error.message : null;
 
 	return (
-		<div className={cn("flex min-h-0 flex-1 flex-col", hidden && "hidden")}>
-			<MailListToolbar
-				title={title}
-				selectState={selectState}
-				onSelect={selectWhere}
-				onRefresh={onRefresh}
-				isRefreshing={isFetching}
-				onMarkAllRead={() => setRead(emails.filter(isUnread), true)}
-				canMarkAllRead={emails.some(isUnread)}
-				bulk={bulk}
-				page={page}
-				pageSize={pageSize}
-				total={total}
-				onPageChange={onPageChange}
-				selectable={emails.length > 0}
-			/>
-
-			{/* Mobile: room under the last row for the floating Compose button. */}
-			<div className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">
-				{isLoading ? (
-					<ListSkeleton />
-				) : error && emails.length === 0 ? (
-					<ListError message={errorMessage} onRetry={onRefresh} />
-				) : emails.length === 0 ? (
-					empty
-				) : (
-					<div role="list" aria-label="Conversations">
-						{emails.map((email, i) => (
-							<MailRow
-								key={email.id}
-								email={email}
-								selfAddress={selfAddress}
-								selected={selected.has(email.id)}
-								focused={focusedIndex === i}
-								tabbable={(focusedIndex ?? 0) === i}
-								hideLabelId={labelId}
-								showFolder={showFolder}
-								highlight={highlight}
-								onOpen={(event) => void open(email, event)}
-								onToggleSelect={() => toggleSelect(email.id)}
-								onToggleStar={() => toggleStar(email)}
-								onFocus={() => setFocusedIndex(i)}
-								actions={{
-									onArchive: canArchive ? () => archive([email]) : undefined,
-									onDelete: () => remove([email]),
-									deleteForever: deletesForever,
-									onToggleRead: () => setRead([email], isUnread(email)),
-								}}
-							/>
-						))}
+		<div className={cn("h-full min-h-0", hidden && "hidden")}>
+			<PageFrame
+				head={
+					<div className="o-mail-top">
+						<PageHead title={title} actions={<MailSearch mailboxId={mailboxId} enabled={!hidden} />} />
 					</div>
-				)}
-			</div>
+				}
+				dock={
+					<SelectionDock
+						count={selectedEmails.length}
+						total={emails.length}
+						noun={{ one: "selected", many: "selected" }}
+						onSelectAll={() => selectWhere("all")}
+						onClear={clearSelection}
+					>
+						{bulk ? <MailBulkActions bulk={bulk} /> : null}
+					</SelectionDock>
+				}
+			>
+				<Panel className="o-mail-list" labelledBy={undefined}>
+					{/* No head over an error (its Try again is the one action); over an
+					    empty list, only Refresh. */}
+					{error && emails.length === 0 && !isLoading ? null : (
+					<MailListHead
+						bare={!isLoading && emails.length === 0}
+						selectState={selectState}
+						onSelect={selectWhere}
+						onRefresh={refresh}
+						isRefreshing={refreshing}
+						onMarkAllRead={() => setRead(emails.filter(isUnread), true)}
+						canMarkAllRead={emails.some(isUnread)}
+						page={page}
+						pageSize={pageSize}
+						total={total}
+						onPageChange={onPageChange}
+						selectable={emails.length > 0}
+					/>
+					)}
+					{isLoading ? (
+						<ListSkeleton />
+					) : error && emails.length === 0 ? (
+						<ListError message={errorMessage} onRetry={refresh} />
+					) : emails.length === 0 ? (
+						empty
+					) : (
+						<div className="o-tbody" role="list" aria-label="Conversations">
+							{emails.map((email, i) => (
+								<MailRow
+									key={email.id}
+									email={email}
+									selfAddress={selfAddress}
+									selected={selected.has(email.id)}
+									focused={focusedIndex === i}
+									tabbable={(focusedIndex ?? 0) === i}
+									hideLabelId={labelId}
+									showFolder={showFolder}
+									highlight={highlight}
+									onOpen={(event) => void open(email, event)}
+									onToggleSelect={() => toggleSelect(email.id)}
+									onToggleStar={() => toggleStar(email)}
+									onFocus={() => setFocusedIndex(i)}
+									actions={{
+										onArchive: canArchive ? () => archive([email]) : undefined,
+										onDelete: () => remove([email]),
+										deleteForever: deletesForever,
+										onToggleRead: () => setRead([email], isUnread(email)),
+									}}
+								/>
+							))}
+						</div>
+					)}
+				</Panel>
+			</PageFrame>
 
-			<AlertDialog open={confirmDelete !== null} onOpenChange={(next) => !next && setConfirmDelete(null)}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							Delete {confirmDelete && confirmDelete.length > 1 ? `${confirmDelete.length} conversations` : "this conversation"}{" "}
-							forever?
-						</AlertDialogTitle>
-						<AlertDialogDescription>Its messages are removed for good. This can't be undone.</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={() => {
-								const list = confirmDelete ?? [];
-								setConfirmDelete(null);
-								clearSelection();
-								if (folder) void actions.deleteForever(list, folder);
-							}}
-						>
-							Delete forever
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{confirmDelete ? (
+				<ConfirmAction
+					title={deleteTitle(confirmDelete)}
+					confirmLabel="Delete forever"
+					onClose={() => setConfirmDelete(null)}
+					onConfirm={() => {
+						const list = confirmDelete;
+						setConfirmDelete(null);
+						clearSelection();
+						if (folder) void actions.deleteForever(list, folder);
+					}}
+				>
+					{confirmDelete.length === 1
+						? `The conversation with ${participantsLabel(confirmDelete[0]!, selfAddress)} is removed for good, with all its messages. This can't be undone.`
+						: "Their messages are removed for good. This can't be undone."}
+				</ConfirmAction>
+			) : null}
 		</div>
 	);
 }

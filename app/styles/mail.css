@@ -1,0 +1,1618 @@
+/* OpenMail's own Optic rules: the pieces OpenSEO has no page for (the mail
+   list, the conversation, compose, the agent). Built from Optic's tokens and
+   classes (app/styles/optic.css); everything here is under an o-mail* or
+   o-* class OpenMail renders, or under data-finish="optic". */
+
+/* ═══════════════ Sidebar ═══════════════ */
+.o-mail-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  color: var(--o-ink);
+}
+.o-mail-brand img {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+/* Compose: the sidebar's one action, full width under the mailbox box. */
+.o-btn.o-compose-btn {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: flex-start;
+}
+/* Unread folders read bold, as in every mail app; the count sits right. */
+:root[data-finish="optic"] [data-slot="sidebar-menu-button"].o-nav-unread {
+  color: var(--o-ink);
+  font-weight: 600;
+}
+:root[data-finish="optic"] [data-slot="sidebar-menu-badge"].o-nav-count {
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-finish="optic"] [data-slot="sidebar-menu-badge"].o-nav-count-unread {
+  color: var(--o-ink-2);
+  font-weight: 600;
+}
+/* A label row's menu takes the count's place on hover and focus (the menu
+   button is the dropdown's trigger, so it carries the trigger's slot). */
+:root[data-finish="optic"]
+  [data-slot="sidebar-menu-item"]:is(:hover, :focus-within)
+  > [data-slot="sidebar-menu-badge"].o-nav-count:has(~ :is([data-slot="sidebar-menu-action"], [data-slot="dropdown-menu-trigger"])) {
+  visibility: hidden;
+}
+/* In the phone drawer the menu always shows: the count sits left of it. */
+@media (max-width: 767px) {
+  :root[data-finish="optic"]
+    [data-slot="sidebar-menu-item"]
+    > [data-slot="sidebar-menu-badge"].o-nav-count:has(~ :is([data-slot="sidebar-menu-action"], [data-slot="dropdown-menu-trigger"])) {
+    right: 32px;
+    visibility: visible;
+  }
+}
+/* Folders and Labels: the heading folds its group; the caret shows on hover,
+   on focus and while folded. */
+.o-nav-group-head {
+  gap: 4px;
+  width: fit-content;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.o-nav-group-head:hover {
+  color: var(--o-ink);
+}
+.o-nav-group-head:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 0;
+}
+.o-nav-group-head > svg.o-nav-group-caret {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  transition: rotate 140ms, opacity 140ms;
+}
+.o-nav-group-head[aria-expanded="true"] > svg.o-nav-group-caret {
+  rotate: 90deg;
+}
+.o-nav-group-head:is(:hover, :focus-visible, [aria-expanded="false"]) > svg.o-nav-group-caret {
+  opacity: 1;
+}
+.o-nav-caret {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  translate: 0 -50%;
+  border: 0;
+  border-radius: var(--o-r-xs);
+  background: none;
+  color: var(--o-ink-3);
+  cursor: pointer;
+  z-index: 1;
+}
+.o-nav-caret svg {
+  width: 12px;
+  height: 12px;
+  transition: rotate 140ms;
+}
+.o-nav-caret[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.o-nav-caret:hover {
+  color: var(--o-ink);
+}
+.o-nav-caret:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 0;
+}
+
+/* ═══════════════ Labels: OpenSEO's tag palette ═══════════════ */
+[data-tag="slate"] {
+  --tag: light-dark(#64748b, #94a3b8);
+}
+[data-tag="rose"] {
+  --tag: light-dark(#e11d48, #fb7185);
+}
+[data-tag="amber"] {
+  --tag: light-dark(#d97706, #fbbf24);
+}
+[data-tag="lime"] {
+  --tag: light-dark(#65a30d, #a3e635);
+}
+[data-tag="emerald"] {
+  --tag: light-dark(#059669, #34d399);
+}
+[data-tag="sky"] {
+  --tag: light-dark(#0284c7, #38bdf8);
+}
+[data-tag="violet"] {
+  --tag: light-dark(#7c3aed, #a78bfa);
+}
+[data-tag="fuchsia"] {
+  --tag: light-dark(#c026d3, #e879f9);
+}
+.o-tag-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tag);
+}
+/* A label on a row or a conversation, as OpenSEO's tag chips. */
+.o-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 160px;
+  height: 20px;
+  padding: 0 7px 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--tag) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tag) 24%, transparent);
+  color: var(--o-ink);
+  font-size: var(--o-t-xs);
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.o-tag-chip .o-tag-dot {
+  width: 6px;
+  height: 6px;
+}
+.o-tag-chip > .o-tag-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o-tag-chip > button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: var(--o-r-xs);
+  background: none;
+  color: var(--o-ink-3);
+  cursor: pointer;
+}
+.o-tag-chip > button:hover {
+  color: var(--o-ink);
+}
+.o-tag-chip > button svg {
+  width: 10px;
+  height: 10px;
+}
+/* The colour picker in the label dialog. */
+.o-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.o-swatch {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.o-swatch .o-tag-dot {
+  width: 16px;
+  height: 16px;
+}
+.o-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px var(--tag);
+}
+.o-swatch:hover:not([aria-checked="true"]) {
+  background: var(--o-hover);
+}
+.o-swatch:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 1px;
+}
+
+/* ═══════════════ Phones: the bar above the page ═══════════════ */
+.o-mobile-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+  /* OpenSEO's bar: the panel's face, opaque (bg-card), and the border token
+     (border-border), on the ground. */
+  border-bottom: 1px solid var(--o-line-2);
+  background: var(--o-slab-solid);
+}
+.o-mobile-bar-end {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.o-mobile-bar .o-mail-brand {
+  margin-left: 4px;
+  font-size: var(--o-t-md);
+  font-weight: 600;
+}
+@media (min-width: 768px) {
+  .o-mobile-bar {
+    display: none;
+  }
+}
+
+/* ═══════════════ People ═══════════════ */
+/* A sender's initial on a tint of the tag palette; the mailbox itself in the accent. */
+.o-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--tag) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tag) 30%, transparent);
+  color: var(--o-ink);
+  font-size: var(--o-t-sm);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+.o-avatar[data-self] {
+  --tag: var(--o-accent-line);
+}
+
+/* Inline code in a sentence: a command to paste. */
+.o-code {
+  padding: 1px 5px;
+  border-radius: var(--o-r-xs);
+  background: var(--o-fill);
+  color: var(--o-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ═══════════════ Mailboxes ═══════════════ */
+.o-mbx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--o-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.o-mbx-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: box-shadow 140ms;
+}
+.o-mbx-card:has(.o-mbx-name:focus-visible) {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 2px;
+}
+.o-mbx-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--o-pad) var(--o-pad) 0;
+}
+.o-mbx-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: var(--o-t-md);
+}
+.o-mbx-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.o-mbx-name {
+  overflow: hidden;
+  color: var(--o-ink);
+  font-size: var(--o-t-md);
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+}
+/* The whole card opens the mailbox. */
+.o-mbx-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.o-mbx-email {
+  overflow: hidden;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-sm);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-mbx-more {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin: -4px -8px 0 0;
+}
+/* The newest subject starts on the names' edge. */
+.o-mbx-latest {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  /* One text line plus the padding (border-box), so the line's ghost holds
+     its place and the cards below don't move when the subject lands. */
+  min-height: 46px;
+  padding: 10px var(--o-pad) 16px calc(var(--o-pad) + 48px);
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+}
+.o-mbx-subject {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-mbx-subject.o-unread {
+  color: var(--o-ink);
+  font-weight: 500;
+}
+.o-mbx-date {
+  flex: none;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+}
+.o-mbx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 10px var(--o-pad);
+  box-shadow: inset 0 1px 0 var(--o-line);
+  color: var(--o-ink-3);
+  font-size: var(--o-t-sm);
+}
+.o-mbx-unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--o-ink);
+  font-weight: 500;
+}
+.o-mbx-unread .o-dot {
+  background: var(--o-accent-line);
+}
+/* New mailbox: the part before the @, the @, the domain. */
+.o-mbx-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.o-mbx-address > [data-slot="input"] {
+  flex: 1;
+}
+.o-mbx-address > span {
+  color: var(--o-ink-3);
+}
+.o-mbx-address > .o-mbx-domain {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-mbx-address > [data-slot="select-trigger"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ═══════════════ The mail list ═══════════════ */
+/* The title row: Optic's page title, as on the Mailboxes page, with the
+   search field on its line filling the space to the right. On a phone the
+   field wraps under the title. */
+.o-mail-top > .o-page-head {
+  align-items: center;
+}
+.o-mail-top .o-page-head-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.o-mail-top .o-page-head h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-mail-top .o-page-head-actions {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .o-mail-top .o-page-head-actions {
+    flex-basis: 100%;
+  }
+  /* A subject is the conversation's content, not a short object name:
+     Optic's one-line clamp would hide most of a long one. */
+  .o-page:has(.o-conv) .o-trail-head h1 {
+    -webkit-line-clamp: 3;
+  }
+  /* The trail sits on the subject's first line when it wraps. */
+  .o-page:has(.o-conv) .o-trail {
+    align-items: first baseline;
+  }
+}
+.o-mail-title-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: top;
+}
+.o-mail-title-label .o-tag-dot {
+  width: 10px;
+  height: 10px;
+}
+.o-mail-title-label > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The search: one plain Optic field, 36px, as the Gateway's. */
+.o-mail-search {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 6px 0 12px;
+}
+.o-mail-search input {
+  appearance: none;
+}
+.o-mail-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.o-mail-search-key {
+  margin-right: 4px;
+}
+@media (pointer: coarse) {
+  .o-mail-search-key {
+    display: none;
+  }
+}
+
+/* The list's panel: its head (select, where this page is, refresh, more,
+   newer/older), then the rows. */
+.o-mail-list {
+  container: mail-list / inline-size;
+  --cols: 36px 28px minmax(140px, 220px) minmax(0, 1fr) 112px;
+}
+.o-mail-head {
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-height: 52px;
+  padding: 10px calc(var(--o-pad) - 6px) 10px var(--o-pad);
+}
+.o-mail-head + .o-tbody {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+.o-mail-selectall {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.o-mail-cbx-off {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--o-r-xs);
+  box-shadow: inset 0 0 0 1px var(--o-line-2);
+}
+.o-mail-range {
+  margin-right: 4px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.o-mail-spin {
+  animation: o-spin 0.9s linear infinite;
+}
+
+/* A row: checkbox, star, who, subject and first words, date. */
+.o-mail-row {
+  grid-template-areas: "cb star who main when";
+}
+.o-mail-row > .o-mail-cb {
+  grid-area: cb;
+}
+.o-mail-row > .o-mail-pick {
+  display: none;
+}
+.o-mail-row > .o-mail-star {
+  grid-area: star;
+}
+.o-mail-row > .o-mail-who {
+  grid-area: who;
+}
+.o-mail-row > .o-mail-main {
+  grid-area: main;
+}
+.o-mail-row > .o-mail-when {
+  grid-area: when;
+}
+.o-mail-star,
+.o-mail-pick {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--o-r-xs);
+  background: none;
+  color: var(--o-ink-3);
+  cursor: pointer;
+}
+.o-mail-star svg {
+  width: 16px;
+  height: 16px;
+}
+.o-mail-star:hover {
+  color: var(--o-ink);
+}
+.o-mail-star[data-on] {
+  color: var(--o-warn);
+}
+.o-mail-star:focus-visible,
+.o-mail-pick:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: 0;
+}
+.o-mail-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.o-mail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--o-ink);
+}
+.o-mail-count {
+  flex: none;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+}
+/* A draft waiting in the conversation: something to finish, so the accent. */
+.o-mail-draft {
+  flex: none;
+  color: var(--o-accent-text);
+  font-size: var(--o-t-xs);
+  font-weight: 500;
+}
+.o-mail-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.o-mail-main > .o-tag-chip {
+  flex: 0 1 auto;
+  max-width: 140px;
+}
+.o-tag-chip.o-tag-more {
+  --tag: var(--o-ink-3);
+  flex: none;
+  padding: 0 6px;
+  color: var(--o-ink-2);
+}
+.o-mail-where {
+  flex: none;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+}
+.o-mail-subject {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--o-ink);
+}
+.o-mail-snippet {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--o-ink-3);
+}
+.o-mail-snippet::before {
+  content: "– ";
+}
+.o-mail-row mark {
+  background: none;
+  color: var(--o-accent-text);
+}
+/* Unread: the names, the subject and the date in bold, as in every mail app. */
+.o-mail-row[data-unread] :is(.o-mail-name, .o-mail-subject, .o-mail-date) {
+  color: var(--o-ink);
+  font-weight: 600;
+}
+.o-mail-when {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+.o-mail-date {
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+}
+/* Archive, Delete and Mark read take the date's place on hover and focus. */
+.o-mail-acts {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.o-mail-row:is(:hover, :focus-within) .o-mail-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+.o-mail-row:is(:hover, :focus-within) .o-mail-date {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .o-mail-acts {
+    display: none;
+  }
+  .o-mail-row:is(:hover, :focus-within) .o-mail-date {
+    visibility: visible;
+  }
+}
+.o-avatar.o-mail-picked {
+  background: var(--o-accent);
+  box-shadow: none;
+  color: #fff;
+}
+.o-avatar.o-mail-picked svg {
+  width: 16px;
+  height: 16px;
+}
+.o-mail-ghost .o-cell {
+  display: flex;
+  align-items: center;
+}
+.o-mail-ghost .o-avatar {
+  background: var(--o-ghost);
+  box-shadow: none;
+}
+
+/* Narrow lists (phones, a narrow window): three lines under an avatar that
+   selects the row. */
+@container mail-list (max-width: 599px) {
+  .o-mail-list .o-tbody {
+    --cols: 44px minmax(0, 1fr) auto;
+  }
+  .o-mail-head .o-mail-range {
+    display: none;
+  }
+  .o-mail-row {
+    height: auto;
+    grid-template-areas:
+      "pick who when"
+      "pick main star";
+    align-items: start;
+    row-gap: 2px;
+    padding: 10px calc(var(--o-pad) - 6px) 12px var(--o-pad);
+  }
+  .o-mail-row > .o-cell {
+    padding: 0;
+  }
+  /* The date and the star's glyph end on the text edge: the row stops 6px
+     short of it for the star's button, and the date gives those 6px back. */
+  .o-mail-row > .o-mail-when {
+    padding-right: 6px;
+  }
+  .o-mail-row > .o-mail-cb {
+    display: none;
+  }
+  .o-mail-row > .o-mail-pick {
+    display: grid;
+    grid-area: pick;
+    width: 32px;
+    height: 32px;
+    margin-top: 2px;
+    border-radius: 50%;
+  }
+  .o-mail-who {
+    height: 20px;
+    padding-right: 8px;
+  }
+  .o-mail-when {
+    height: 20px;
+    padding-right: 6px;
+  }
+  .o-mail-main {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    min-height: 20px;
+  }
+  .o-mail-snippet {
+    flex-basis: 100%;
+  }
+  .o-mail-snippet::before {
+    content: none;
+  }
+  .o-mail-row > .o-mail-star {
+    justify-self: end;
+    margin-top: -4px;
+  }
+  .o-mail-acts {
+    display: none;
+  }
+  .o-mail-row:is(:hover, :focus-within) .o-mail-date {
+    visibility: visible;
+  }
+  .o-mail-ghost > .o-mail-main {
+    height: 38px;
+  }
+}
+
+/* ═══════════════ Floating windows: compose and the agent ═══════════════ */
+/* Optic's frosted glass, as menus and the selection bar (.o-lens): the float
+   face, one blur from edge to edge, a 1px rim lit from the key light with a
+   faint Fresnel glow, and a crisp outline. Docked to the bottom edge. */
+.o-window {
+  --fresnel-r: 18px;
+  --z: 2;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--o-float-face);
+  color: var(--o-ink);
+  font-family: var(--o-font);
+  font-size: var(--o-t-sm);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    0 0 0 0.5px var(--o-frost-outline),
+    calc(var(--lx) * -12px) calc(var(--ly) * -20px) 50px -16px var(--o-shade-1),
+    0 2px 6px var(--o-shade-2);
+}
+.o-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    calc(var(--la) + 180deg),
+    var(--o-sheen) 0%,
+    transparent 35%
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--o-frost-rim),
+    inset calc(var(--lx) * -1.5px) calc(var(--ly) * -1.5px) 0 0 var(--o-edge-hi),
+    inset 0 0 var(--fresnel-r, 18px) 0 var(--o-fresnel);
+}
+.o-window.o-window-docked {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.o-window.o-window-full {
+  border-radius: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.o-window-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0 8px 0 16px;
+  box-shadow: inset 0 -1px 0 var(--o-line);
+}
+.o-window.o-window-full .o-window-head {
+  padding-top: env(safe-area-inset-top);
+  min-height: calc(52px + env(safe-area-inset-top));
+}
+.o-window-head.o-window-head-min {
+  min-height: 40px;
+  box-shadow: none;
+}
+.o-window-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink);
+  font-size: var(--o-t-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compose: the header fields ruled like Gmail's, the editor, the foot. */
+.o-compose-note {
+  margin: 12px 16px 0;
+}
+.o-compose-fields {
+  padding: 0 16px;
+}
+.o-compose-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  box-shadow: inset 0 -1px 0 var(--o-line);
+  transition: box-shadow 120ms;
+}
+.o-compose-row:focus-within {
+  box-shadow: inset 0 -1px 0 var(--o-focus);
+}
+.o-compose-row > label {
+  flex: none;
+  width: 40px;
+  color: var(--o-ink-2);
+}
+.o-compose-from {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-compose-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--o-ink);
+  font: inherit;
+  font-size: var(--o-t-sm);
+}
+/* index.css sets unslotted inputs to 16px (Safari's zoom guard) outside any
+   layer; the compose and reply fields keep the interface's 13px, as Optic's
+   .o-input does, except on touch screens. */
+input.o-compose-input:not([data-slot]) {
+  font-size: var(--o-t-sm);
+}
+@media (pointer: coarse) {
+  input.o-compose-input:not([data-slot]) {
+    font-size: 16px;
+  }
+}
+.o-compose-input::placeholder {
+  color: var(--o-ink-3);
+}
+.o-compose-editor .ProseMirror {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+.o-compose-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 12px 16px;
+}
+.o-compose-toggle[aria-pressed="true"] {
+  background: var(--o-hover);
+  color: var(--o-ink);
+}
+.o-compose-status {
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-compose-status.o-bad {
+  color: var(--o-bad);
+}
+
+/* ═══════════════ The agent's chat ═══════════════ */
+/* Before the first message: Optic's message on the chat's left edge. */
+.o-agent-start {
+  margin: auto 0;
+}
+.o-agent-start .o-msg {
+  padding-right: 0;
+  padding-left: 0;
+}
+/* The message field: Optic's well. */
+.o-agent-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--o-r-panel);
+  background: var(--o-field);
+  box-shadow:
+    inset 0 0 0 1px var(--o-ctl-edge),
+    inset calc(var(--lx) * -1px) calc(var(--ly) * -1px) 2px var(--o-well-shade);
+  transition: box-shadow 120ms;
+}
+.o-agent-input:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--o-focus),
+    0 0 0 3px var(--o-accent-tint);
+}
+.o-agent-input textarea {
+  color: var(--o-ink);
+  font: inherit;
+  font-size: var(--o-t-sm);
+}
+.o-agent-input textarea::placeholder {
+  color: var(--o-ink-3);
+}
+
+/* ═══════════════ The conversation ═══════════════ */
+/* Title row: "Inbox › subject  3 messages", the actions on the right. */
+.o-conv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.o-conv-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--o-line-2);
+}
+.o-conv-pos {
+  margin-right: 2px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A star is amber wherever it shows, as in the list (Optic's button icon
+   colour would otherwise grey it out). */
+.o-conv-star-on,
+.o-btn svg.o-conv-star-on,
+.o-btn:hover:not(:disabled) svg.o-conv-star-on {
+  color: var(--o-warn);
+}
+.o-conv-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Phones: the actions spread across one line; "3 of 25" gives way (newer
+   and older stay). */
+@media (max-width: 767px) {
+  .o-conv-actions {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    margin: 0 -8px;
+  }
+  .o-conv-sep,
+  .o-conv-pos {
+    display: none;
+  }
+}
+
+/* The thread: one panel, a message per row, the newest open. */
+.o-conv {
+  overflow: hidden;
+}
+.o-conv > * + * {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+.o-conv-avatar.o-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: var(--o-t-md);
+}
+.o-conv-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px var(--o-pad);
+  border: 0;
+  background: none;
+  color: var(--o-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 100ms;
+}
+.o-conv-row:hover {
+  background-color: var(--o-hover);
+}
+.o-conv-row:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: -2px;
+}
+.o-conv-row-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.o-conv-row .o-conv-name {
+  flex: none;
+  width: 160px;
+}
+.o-conv-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-conv-row[data-unread] .o-conv-name {
+  font-weight: 600;
+}
+.o-conv-name.o-conv-name-lg {
+  font-size: var(--o-t-md);
+  font-weight: 600;
+  line-height: 20px;
+}
+.o-conv-snippet {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-conv-mark {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--o-ink-3);
+}
+.o-conv-date {
+  flex: none;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  white-space: nowrap;
+}
+.o-conv-addr {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-conv-msg {
+  padding: 16px var(--o-pad) 20px;
+}
+.o-conv-msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.o-conv-msg-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: -4px -6px 0 0;
+}
+.o-conv-msg-date {
+  margin-right: 6px;
+}
+.o-conv-to {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin: 2px 0 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--o-r-xs);
+  background: none;
+  color: var(--o-ink-3);
+  font: inherit;
+  font-size: var(--o-t-xs);
+  line-height: 18px;
+  cursor: pointer;
+}
+.o-conv-to > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-conv-to:hover {
+  color: var(--o-ink);
+}
+.o-conv-to:focus-visible {
+  outline: 2px solid var(--o-focus);
+}
+.o-conv-to.o-conv-to-static {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.o-conv-to-caret {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: rotate 140ms;
+}
+.o-conv-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-fill);
+  font-size: var(--o-t-xs);
+  line-height: 18px;
+}
+.o-conv-details dt {
+  color: var(--o-ink-3);
+  text-align: right;
+}
+.o-conv-details dd {
+  min-width: 0;
+  color: var(--o-ink);
+  overflow-wrap: anywhere;
+}
+.o-conv-body {
+  margin-top: 16px;
+}
+/* Designed mail keeps its white page, framed on the glass in both themes. */
+.o-conv-designed {
+  overflow: hidden;
+  padding: 16px;
+  border-radius: var(--o-r-ctl);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--o-line);
+}
+:root[data-theme="light"] .o-conv-designed {
+  padding: 0;
+  box-shadow: none;
+}
+/* Plain mail keeps a readable measure on a wide screen (about 90 characters). */
+.o-conv-plain {
+  max-width: 760px;
+  overflow: hidden;
+}
+.o-conv-files {
+  margin-top: 16px;
+  padding-top: 12px;
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+/* An attachment's tile fits its name, up to a limit. */
+.o-conv-files li {
+  width: auto;
+  min-width: 15rem;
+  max-width: min(100%, 22.5rem);
+}
+/* Optic's ring on an attachment, not shadcn's faint one. */
+.o-conv-files li > :is(a, button):focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+/* The AI clients tab is a Tab stop of its own (it scrolls). */
+.o-window [data-slot="tabs-content"]:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: -2px;
+}
+.o-conv-fold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px var(--o-pad);
+  border: 0;
+  background: none;
+  color: var(--o-ink-2);
+  font: inherit;
+  font-size: var(--o-t-xs);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.o-conv-fold:hover {
+  background: var(--o-hover);
+  color: var(--o-ink);
+}
+.o-conv-fold:focus-visible {
+  outline: 2px solid var(--o-focus);
+  outline-offset: -2px;
+}
+.o-conv-fold-n {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--o-line-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A draft waiting for a person: an accent wash and the words that say so. */
+.o-conv-draft {
+  background: color-mix(in oklab, var(--o-accent) 6%, transparent);
+}
+.o-conv-draft-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--o-accent-text);
+  font-size: var(--o-t-xs);
+  font-weight: 600;
+}
+.o-conv-draft-mark svg {
+  width: 12px;
+  height: 12px;
+}
+.o-conv-draft-text {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 12px -8px 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--o-r-ctl);
+  background: none;
+  color: var(--o-ink);
+  font: inherit;
+  /* Optic's body type, as the messages above it. */
+  font-size: var(--o-t-sm);
+  line-height: 20px;
+  text-align: left;
+  cursor: text;
+}
+.o-conv-draft-text:hover {
+  background: var(--o-hover);
+}
+.o-conv-draft-text:focus-visible {
+  outline: 2px solid var(--o-focus);
+}
+.o-conv-empty {
+  color: var(--o-ink-3);
+  font-style: italic;
+}
+.o-conv-draft-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Reply, Reply all, Forward: under the thread, on the messages' text edge. */
+.o-conv-reply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: calc(var(--o-pad) + 48px);
+}
+@media (max-width: 767px) {
+  /* On the messages' text edge, as on a desktop. */
+  .o-conv-reply {
+    padding-left: var(--o-pad);
+  }
+  /* The body takes the width under the avatar too, the draft's as well. */
+  .o-conv-msg .o-conv-body,
+  .o-conv-msg .o-conv-files,
+  .o-conv-draft .o-conv-draft-acts {
+    margin-left: -48px;
+  }
+  .o-conv-draft .o-conv-draft-text {
+    width: calc(100% + 64px);
+    margin-left: -56px;
+  }
+  .o-conv-designed {
+    padding: 8px;
+  }
+  .o-conv-row .o-conv-name {
+    width: auto;
+  }
+  .o-conv-row-text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .o-conv-msg-date,
+  .o-conv-addr {
+    display: none;
+  }
+}
+
+/* The inline reply: a row of the thread, its box an Optic well. */
+.o-conv-compose .o-reply-box {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--o-r-panel);
+  background: var(--o-field);
+  box-shadow: inset 0 0 0 1px var(--o-ctl-edge);
+}
+.o-reply-note {
+  margin: 12px 16px 0;
+}
+.o-reply-to {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  box-shadow: inset 0 -1px 0 var(--o-line);
+}
+.o-reply-to .o-compose-row {
+  box-shadow: none;
+}
+.o-reply-mode {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--o-ink-3);
+}
+.o-reply-row {
+  padding: 0 8px 0 0;
+}
+.o-reply-box > .o-reply-row {
+  padding-left: 16px;
+}
+.o-reply-editor {
+  padding: 4px 8px;
+}
+.o-reply-prose .ProseMirror {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.o-reply-trimmed {
+  display: flex;
+  align-items: center;
+  height: 16px;
+  margin: 4px 0 4px 12px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--o-r-xs);
+  background: var(--o-fill);
+  color: var(--o-ink-2);
+  cursor: pointer;
+}
+.o-reply-trimmed:hover {
+  background: var(--o-hover);
+  color: var(--o-ink);
+}
+.o-reply-trimmed svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ═══════════════ Settings ═══════════════ */
+/* A setting whose text field or editor runs the panel's width under it
+   (the signature, the agent's instructions). */
+.o-area-workspace .o-set-full {
+  grid-column: 1 / -1;
+}
+.o-area-workspace .o-set-prompt {
+  min-height: 8rem;
+  max-height: 28rem;
+  line-height: 1.6;
+}
+.o-set-value {
+  color: var(--o-ink-2);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+/* The unsaved-changes bar, in the selection dock's place. */
+.o-set-bar {
+  gap: 6px;
+  padding: 0 4px 0 6px;
+}
+.o-set-bar-msg {
+  margin: 0 8px 0 6px;
+  color: var(--o-ink-2);
+  white-space: nowrap;
+}
+.o-set-bar-error {
+  color: var(--o-bad);
+  white-space: normal;
+}
+/* Phones hide the selection bar's words; this bar's buttons keep theirs. */
+@media (max-width: 767px) {
+  .o-set-bar .o-btn .o-t {
+    display: inline;
+  }
+  .o-set-bar .o-btn:not(.o-icon-btn) {
+    width: auto;
+    padding: 0 12px;
+  }
+}
+
+/* ═══════════════ The agent's AI clients tab ═══════════════ */
+.o-mcp {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px var(--o-pad) 20px;
+  color: var(--o-ink-2);
+  font-size: var(--o-t-sm);
+}
+.o-mcp > * + * {
+  margin-top: 20px;
+}
+.o-mcp-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--o-ink);
+  font-size: var(--o-t-md);
+  font-weight: 600;
+}
+.o-mcp-head h3 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--o-ink-2);
+}
+.o-mcp-head p {
+  margin: 4px 0 0;
+}
+.o-mcp-label {
+  margin: 0 0 8px;
+  color: var(--o-ink);
+  font-size: var(--o-t-sm);
+  font-weight: 500;
+}
+.o-mcp-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--o-h-md);
+  padding: 2px 2px 2px 10px;
+  border-radius: var(--o-r-ctl);
+  background: var(--o-field);
+  box-shadow: inset 0 0 0 1px var(--o-ctl-edge);
+}
+.o-mcp-value code {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  color: var(--o-ink);
+  font-family: var(--o-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--o-t-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.o-mcp-notes {
+  margin-top: 8px;
+  font-size: var(--o-t-xs);
+  line-height: 1.5;
+}
+.o-mcp-notes > * + * {
+  margin-top: 4px;
+}
+.o-mcp-notes a {
+  color: var(--o-accent-text);
+}
+.o-mcp-more {
+  border-radius: var(--o-r-ctl);
+}
+.o-mcp-more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border-radius: var(--o-r-ctl);
+  color: var(--o-ink);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.o-mcp-more summary::-webkit-details-marker {
+  display: none;
+}
+.o-mcp-more summary:hover {
+  background: var(--o-hover);
+}
+.o-mcp-more summary svg {
+  width: 14px;
+  height: 14px;
+  color: var(--o-ink-2);
+  transition: transform 160ms;
+}
+.o-mcp-more[open] summary svg {
+  transform: rotate(90deg);
+}
+.o-mcp-more > .o-mcp-block {
+  margin-top: 8px;
+}
+.o-mcp-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.o-mcp-tools li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}
+.o-mcp-tools li + li {
+  box-shadow: inset 0 1px 0 var(--o-line);
+}
+.o-mcp-tool {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--o-t-xs);
+}
+.o-mcp-tool code {
+  color: var(--o-ink);
+  font-family: var(--o-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--o-t-xs);
+}
+
+/* The server's own words under a list error, quiet. */
+.o-mail-error-detail {
+  display: block;
+  margin-top: 4px;
+  color: var(--o-ink-3);
+  font-size: var(--o-t-xs);
+}
+
+/* Phones: New mailbox sits in the title row, so the page doesn't move when
+   the person's role arrives and the button appears (or doesn't). */
+@media (max-width: 767px) {
+  .o-mbx-top > .o-page-head {
+    position: relative;
+  }
+  .o-mbx-top > .o-page-head > .o-page-head-actions {
+    position: absolute;
+    top: 18px;
+    right: 0;
+  }
+}
+
+/* A setup command in a narrow step wraps rather than scroll out of sight:
+   the whole command shows, as before. */
+.o-start-steps .o-ws-cmd pre {
+  overflow-x: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

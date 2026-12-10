@@ -2,44 +2,29 @@
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
+import { DotsThreeIcon, GearSixIcon, PlusIcon, TrashIcon, TrayIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Ellipsis, Mail, Plus, Settings, Trash2, TriangleAlert } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router";
 import { Folders } from "shared/folders";
 import { toast } from "sonner";
-import { PageHeader } from "~/components/PageHeader";
-import { AccountMenu } from "~/components/AccountMenu";
 import { SenderAvatar } from "~/components/conversation/SenderAvatar";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+// Gmail (docs/GMAIL.md): the connect card and the rows' Gmail tag.
+import ConnectGmailCard, { GmailMailboxBadge } from "~/components/gmail/ConnectGmailCard";
+import GmailOnly from "~/components/gmail/GmailOnly";
 import {
-	AlertDialog,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { Button } from "~/components/ui/button";
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "~/components/ui/dialog";
-import {
-	Empty,
-	EmptyContent,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "~/components/ui/empty";
-import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
+	Btn,
+	ConfirmAction,
+	CopyButton,
+	GlassDialog,
+	Note,
+	PageFrame,
+	PageHead,
+	Panel,
+	SectionMessage,
+	StartSteps,
+} from "~/components/optic";
+import { AppShell } from "~/components/shell/AppShell";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -47,18 +32,16 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
-import { Skeleton } from "~/components/ui/skeleton";
 import { useDocumentTitle } from "~/hooks/useDocumentTitle";
 import { cn } from "~/lib/cn";
+import { lastMailbox } from "~/lib/last-mailbox";
 import { formatListDate, mailboxDisplayName } from "~/lib/utils";
-// Gmail (docs/GMAIL.md): the connect card and the rows' Gmail tag.
-import ConnectGmailCard, { GmailMailboxBadge } from "~/components/gmail/ConnectGmailCard";
-import GmailOnly from "~/components/gmail/GmailOnly";
+import { useEmails } from "~/queries/emails";
 import { useFolders } from "~/queries/folders";
 import { queryKeys } from "~/queries/keys";
-import { useEmails } from "~/queries/emails";
 import { useCreateMailbox, useDeleteMailbox, useMailbox, useMailboxes } from "~/queries/mailboxes";
 import api, { meQuery } from "~/services/api";
 
@@ -66,9 +49,20 @@ export function meta() {
 	return [{ title: "Mailboxes · OpenMail" }];
 }
 
+/** A mailbox with no owner (from before ownership, workers/everyapp/identity.ts) is open to every member; one with an owner only to them. */
+function isShared(account: object): boolean {
+	const settings = (account as { settings?: { ownerId?: string } }).settings;
+	return !!settings && !settings.ownerId;
+}
+
 export default function HomeRoute() {
 	useDocumentTitle("Mailboxes");
-	const { data: mailboxes = [], refetch: refetchMailboxes, isFetched: mailboxesFetched } = useMailboxes();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const {
+		data: mailboxes = [],
+		refetch: refetchMailboxes,
+		isFetched: mailboxesFetched,
+	} = useMailboxes();
 	const createMailbox = useCreateMailbox();
 	const deleteMailbox = useDeleteMailbox();
 
@@ -93,7 +87,19 @@ export default function HomeRoute() {
 	const [selectedDomain, setSelectedDomain] = useState("");
 	const [newName, setNewName] = useState("");
 	const [createError, setCreateError] = useState<string | null>(null);
-	const [mailboxToDelete, setMailboxToDelete] = useState<{ id: string; email: string } | null>(null);
+	const [mailboxToDelete, setMailboxToDelete] = useState<{ id: string; email: string; shared: boolean } | null>(
+		null,
+	);
+
+	// The sidebar shows the mailbox opened last (as OpenSEO's shows the last
+	// project), else the first. Read after the first render, to match the server's.
+	const [sidebarMailbox, setSidebarMailbox] = useState<string | null>(null);
+	useEffect(() => {
+		if (!mailboxesFetched) return;
+		const remembered = lastMailbox();
+		const pick = mailboxes.find((m) => m.email === remembered) ?? mailboxes[0];
+		setSidebarMailbox(pick?.email ?? null);
+	}, [mailboxes, mailboxesFetched]);
 
 	// Set default domain when config loads
 	useEffect(() => {
@@ -132,24 +138,43 @@ export default function HomeRoute() {
 		setCreateError(null);
 		setIsCreateOpen(true);
 	};
+	const closeCreate = () => {
+		setIsCreateOpen(false);
+		if (searchParams.has("new")) setSearchParams({}, { replace: true });
+	};
+
+	const isConfigured = emailAddresses.length > 0;
+	const canManage = isAdmin && !isConfigured;
+	// Two setup states the page can't get past on its own: the gateway allows
+	// no sender for this app yet (`domains` is empty, so there is nothing to
+	// create a mailbox on), or it has no sender of its own (`ready` is false:
+	// mail arrives and drafts save, sends are refused).
+	const noDomain = !!configData && domains.length === 0 && !isConfigured;
+	const sendingOff = configData?.ready === false && domains.length > 0;
+	const canCreate = canManage && !noDomain;
+
+	// The sidebar's "New mailbox" lands here with ?new=1.
+	useEffect(() => {
+		if (searchParams.get("new") === "1" && canCreate) openCreate();
+	}, [searchParams, canCreate]);
 
 	const handleCreate = async (e: FormEvent) => {
 		e.preventDefault();
 		setCreateError(null);
 		const name = newName.trim();
 		if (!newPrefix || !selectedDomain || !name) {
-			setCreateError("Please fill in all fields");
+			setCreateError("Fill in the address and the sender name.");
 			return;
 		}
 		const email = `${newPrefix}@${selectedDomain}`;
 		try {
 			await createMailbox.mutateAsync({ email, name });
 			toast.success("Mailbox created");
-			setIsCreateOpen(false);
+			closeCreate();
 			setNewPrefix("");
 			setNewName("");
 		} catch (err: unknown) {
-			const message = (err instanceof Error ? err.message : null) || "Failed to create mailbox";
+			const message = (err instanceof Error ? err.message : null) || "Couldn't create the mailbox. Try again.";
 			setCreateError(message);
 		}
 	};
@@ -161,19 +186,10 @@ export default function HomeRoute() {
 			toast.success("Mailbox deleted");
 			setMailboxToDelete(null);
 		} catch {
-			toast.error("Failed to delete mailbox");
+			toast.error("Couldn't delete the mailbox. Try again.");
 		}
 	};
 
-	const isConfigured = emailAddresses.length > 0;
-	const canManage = isAdmin && !isConfigured;
-	// Two setup states the page can't get past on its own: the gateway allows
-	// no sender for this app yet (`domains` is empty, so there is nothing to
-	// create a mailbox on), or it has no sender of its own (`ready` is false:
-	// mail arrives and drafts save, sends are refused). SetupBanner says which.
-	const noDomain = !!configData && domains.length === 0 && !isConfigured;
-	const sendingOff = configData?.ready === false && domains.length > 0;
-	const canCreate = canManage && !noDomain;
 	const accounts = isConfigured
 		? emailAddresses.map((addr) => ({
 				id: addr,
@@ -182,56 +198,51 @@ export default function HomeRoute() {
 			}))
 		: mailboxes;
 
-	const isLoading = !configData;
-
-	const newMailboxButton = (
-		<Button onClick={openCreate}>
-			<Plus data-icon="inline-start" />
-			New mailbox
-		</Button>
-	);
+	const isLoading = !configData || !mailboxesFetched;
+	const firstRun = !isLoading && accounts.length === 0;
 
 	return (
-		<div className="flex h-dvh flex-col overflow-hidden bg-background">
-			<HomeHeader />
-
-			{/* The mail frame's main pane, so the picker and a mailbox read as one app. */}
-			<main className="min-h-0 flex-1 overflow-y-auto bg-card md:mx-2 md:mb-2 md:rounded-xl md:border md:border-border">
-				<div className="mx-auto w-full max-w-4xl space-y-8 px-4 pt-6 pb-16 sm:px-6 md:px-10 md:pt-10">
-					<PageHeader
-						title="Mailboxes"
-						description="Shared with everyone in your organization. Pick one to open its inbox."
-						actions={canCreate && accounts.length > 0 ? newMailboxButton : undefined}
-						backLink={
-							// The way back up, first on the page as in every Every App app's sidebar.
-							me?.gatewayUrl ? (
-								<a
-									href={me.gatewayUrl}
-									aria-label="Back to Every App"
-									className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-								>
-									<ChevronLeft className="size-4" aria-hidden />
-									Every App
-								</a>
-							) : undefined
-						}
-					/>
-
-					<SetupBanner noDomain={noDomain} sendingOff={sendingOff} isAdmin={isAdmin} />
+		<AppShell mailboxId={sidebarMailbox}>
+			<div className="o-area-workspace o-ws-wide">
+				<PageFrame
+					head={
+						<div className="o-ws-top o-mbx-top">
+							<PageHead
+								title="Mailboxes"
+								description={
+									firstRun || noDomain
+										? "A mailbox opens only for the person who created it."
+										: "A mailbox opens only for the person who created it. Pick one to open its inbox."
+								}
+								actions={
+									canCreate && !firstRun ? (
+										<Btn variant="primary" icon={<PlusIcon aria-hidden />} onClick={openCreate}>
+											New mailbox
+										</Btn>
+									) : undefined
+								}
+							/>
+						</div>
+					}
+				>
+					{sendingOff ? <SendingOffNote isAdmin={isAdmin} /> : null}
 					<GmailOnly>
 						<ConnectGmailCard />
 					</GmailOnly>
 
 					{isLoading ? (
 						<MailboxListSkeleton />
+					) : noDomain ? (
+						<NoDomainPanel isAdmin={isAdmin} />
 					) : accounts.length > 0 ? (
-						<ul className="grid gap-4 sm:grid-cols-2">
+						<ul className="o-mbx-grid">
 							{accounts.map((account) => (
 								<MailboxCard
 									key={account.id}
 									id={account.id}
 									email={account.email}
 									name={account.name}
+									shared={isShared(account)}
 									badge={
 										<GmailOnly>
 											<GmailMailboxBadge mailbox={account} />
@@ -239,60 +250,65 @@ export default function HomeRoute() {
 									}
 									onDelete={
 										canManage
-											? () => setMailboxToDelete({ id: account.id, email: account.email })
+											? () =>
+													setMailboxToDelete({
+														id: account.id,
+														email: account.email,
+														shared: isShared(account),
+													})
 											: undefined
 									}
 								/>
 							))}
 						</ul>
 					) : (
-						<Empty variant="dashed" className="py-14">
-							<EmptyHeader>
-								<EmptyMedia variant="icon">
-									<Mail aria-hidden />
-								</EmptyMedia>
-								<EmptyTitle>No mailboxes yet</EmptyTitle>
-								<EmptyDescription>
-									{isConfigured
-										? "Your email routing is configured but no mailboxes have been created yet. They will appear here automatically."
-										: noDomain
-											? isAdmin
-												? "Allow a mail domain first (above), then create a mailbox on it."
-												: "Ask an owner or admin to finish email setup."
-											: isAdmin
-												? "Create a mailbox to start sending and receiving emails with your domain."
-												: "Ask an owner or admin to create a mailbox."}
-								</EmptyDescription>
-							</EmptyHeader>
-							{canCreate && <EmptyContent>{newMailboxButton}</EmptyContent>}
-						</Empty>
+						<Panel>
+							<SectionMessage
+								size="page"
+								icon={TrayIcon}
+								title="No mailboxes yet"
+								actions={
+									canCreate ? (
+										<Btn variant="primary" icon={<PlusIcon aria-hidden />} onClick={openCreate}>
+											New mailbox
+										</Btn>
+									) : undefined
+								}
+							>
+								{isConfigured
+									? "Your email routing is set, and its mailboxes appear here on their own."
+									: isAdmin
+										? `Create one to send and receive mail at ${domains[0] ?? "your domain"}. Only you will see it.`
+										: "Ask an owner or admin to create a mailbox."}
+							</SectionMessage>
+						</Panel>
 					)}
-				</div>
-			</main>
+				</PageFrame>
+			</div>
 
-			<Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-				<DialogContent className="sm:max-w-md">
-					<form onSubmit={handleCreate} className="grid gap-4">
-						<DialogHeader>
-							<DialogTitle>New mailbox</DialogTitle>
-							<DialogDescription>Everyone in your organization can use it.</DialogDescription>
-						</DialogHeader>
-						<FieldGroup className="gap-4">
+			{isCreateOpen ? (
+				<GlassDialog
+					title="New mailbox"
+					description="Only you will see this mailbox and its mail."
+					busy={createMailbox.isPending}
+					onClose={closeCreate}
+				>
+					<form onSubmit={handleCreate}>
+						<div className="o-ws-fields">
 							<Field>
 								<FieldLabel htmlFor="mailbox-prefix">Address</FieldLabel>
-								<div className="flex items-center gap-2">
+								<div className="o-mbx-address">
 									<Input
 										id="mailbox-prefix"
-										aria-label="Address prefix"
-										placeholder="info"
+										aria-label="Address, before the @"
+										placeholder="hello"
 										autoComplete="off"
 										value={newPrefix}
 										onChange={(e) => setNewPrefix(e.target.value)}
 										required
 										autoFocus
-										className="min-w-0 flex-1"
 									/>
-									<span className="text-sm text-muted-foreground">@</span>
+									<span aria-hidden>@</span>
 									{domains.length > 1 ? (
 										<Select
 											value={selectedDomain}
@@ -300,7 +316,7 @@ export default function HomeRoute() {
 												if (value) setSelectedDomain(value as string);
 											}}
 										>
-											<SelectTrigger aria-label="Domain" className="min-w-0 flex-1">
+											<SelectTrigger aria-label="Domain">
 												<SelectValue />
 											</SelectTrigger>
 											<SelectContent>
@@ -312,100 +328,77 @@ export default function HomeRoute() {
 											</SelectContent>
 										</Select>
 									) : (
-										<span className="min-w-0 truncate text-sm text-muted-foreground">
-											{selectedDomain || "no domain yet"}
-										</span>
+										<span className="o-mbx-domain">{selectedDomain}</span>
 									)}
 								</div>
 							</Field>
-							<Field>
+							<Field data-invalid={createError ? true : undefined}>
 								<FieldLabel htmlFor="mailbox-name">Sender name</FieldLabel>
 								<Input
 									id="mailbox-name"
-									placeholder="Ben from OpenSEO"
+									placeholder="Northwind Support"
 									value={newName}
 									onChange={(e) => setNewName(e.target.value)}
 									required
 								/>
+								{createError ? (
+									<FieldError>{createError}</FieldError>
+								) : (
+									<FieldDescription>Shown as the From name on the mail it sends.</FieldDescription>
+								)}
 							</Field>
-							{createError && <FieldError>{createError}</FieldError>}
-						</FieldGroup>
-						<DialogFooter>
-							<DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-							<Button type="submit" pending={createMailbox.isPending} disabled={!selectedDomain}>
-								Create
-							</Button>
-						</DialogFooter>
+						</div>
+						<div className="o-dialog-actions">
+							<Btn variant="quiet" onClick={closeCreate} disabled={createMailbox.isPending}>
+								Cancel
+							</Btn>
+							<Btn type="submit" variant="primary" pending={createMailbox.isPending} disabled={!selectedDomain}>
+								Create mailbox
+							</Btn>
+						</div>
 					</form>
-				</DialogContent>
-			</Dialog>
+				</GlassDialog>
+			) : null}
 
-			<AlertDialog
-				open={mailboxToDelete !== null}
-				onOpenChange={(open) => {
-					if (!open) setMailboxToDelete(null);
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete this mailbox?</AlertDialogTitle>
-						<AlertDialogDescription>
-							<strong className="font-medium text-foreground">{mailboxToDelete?.email}</strong> disappears for
-							everyone in your organization, with its settings, and mail sent to it stops arriving here.
-							This can't be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<Button variant="destructive" pending={deleteMailbox.isPending} onClick={handleDelete}>
-							Delete mailbox
-						</Button>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-		</div>
-	);
-}
-
-/** Home's top bar: the product where the mail frame has its mailbox, then the person's menu. */
-function HomeHeader() {
-	return (
-		<header className="flex h-14 shrink-0 items-center gap-2 px-3 md:px-4">
-			<RouterLink
-				to="/"
-				className="flex items-center gap-2.5 rounded-lg px-1 text-base font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-			>
-				<span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-					<Mail className="size-4" aria-hidden />
-				</span>
-				OpenMail
-			</RouterLink>
-			<div className="ml-auto">
-				<AccountMenu />
-			</div>
-		</header>
+			{mailboxToDelete ? (
+				<ConfirmAction
+					title={`Delete ${mailboxToDelete.email}?`}
+					confirmLabel="Delete mailbox"
+					pending={deleteMailbox.isPending}
+					onClose={() => setMailboxToDelete(null)}
+					onConfirm={() => void handleDelete()}
+				>
+					It is deleted with its mail and settings
+					{mailboxToDelete.shared ? ", for everyone in your organization" : ""}, and mail sent to it stops arriving
+					here. This can't be undone.
+				</ConfirmAction>
+			) : null}
+		</AppShell>
 	);
 }
 
 /**
- * One mailbox as a card: its name as the mail frame shows it (the sender
+ * One mailbox as a card (#27): its name as the sidebar shows it (the sender
  * name from its settings, else the name it was created with, else a name
  * made from the address), the address, the newest conversation in its Inbox,
  * and what waits in it (unread mail, drafts to review). The whole card opens
  * the mailbox. Settings and Delete, rare and (for Delete) destructive, live
- * in the card's "More" menu, the same on every card, never beside the link.
+ * in the card's ⋯ menu, the same on every card, never beside the link.
  */
 function MailboxCard({
 	id,
 	email,
 	name,
+	shared,
 	badge,
 	onDelete,
 }: {
 	id: string;
 	email: string;
 	name: string;
-	badge?: React.ReactNode;
+	/** A mailbox from before mailboxes had owners: every member of the organization can open it. */
+	shared?: boolean;
+	badge?: ReactNode;
 	onDelete?: () => void;
 }) {
 	const { data: folders } = useFolders(id);
@@ -418,41 +411,37 @@ function MailboxCard({
 	const displayName = mailboxDisplayName(detail ?? { email, name }, id);
 
 	return (
-		<li className="group relative flex flex-col rounded-xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md has-[a:focus-visible]:border-primary has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/30">
-			<div className="flex items-start gap-3 p-5 pb-4">
-				<SenderAvatar sender={email} name={displayName} className="size-11 rounded-xl text-base" />
-				<div className="min-w-0 flex-1 pt-0.5">
-					<RouterLink
-						to={`/mailbox/${id}`}
-						className="block truncate text-base leading-6 font-semibold text-foreground outline-none after:absolute after:inset-0 after:rounded-xl"
-					>
+		<li className="o-mbx-card o-panel">
+			<div className="o-mbx-head">
+				<SenderAvatar sender={email} name={displayName} className="o-mbx-avatar" />
+				<div className="o-mbx-names">
+					<RouterLink to={`/mailbox/${id}`} className="o-mbx-name">
 						{displayName}
 					</RouterLink>
-					<div className="truncate text-sm text-muted-foreground">{email}</div>
+					<span className="o-mbx-email">{email}</span>
 				</div>
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={
-							<Button
-								variant="ghost"
-								size="icon-sm"
+							<button
+								type="button"
 								aria-label={`More for ${displayName}`}
-								className="relative z-10 -mt-1 -mr-2 text-muted-foreground"
+								className="o-btn o-btn-quiet o-sm o-icon-btn o-mbx-more"
 							/>
 						}
 					>
-						<Ellipsis />
+						<DotsThreeIcon aria-hidden weight="bold" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-48">
 						<DropdownMenuItem render={<RouterLink to={`/mailbox/${id}/settings`} />}>
-							<Settings />
+							<GearSixIcon />
 							Mailbox settings
 						</DropdownMenuItem>
 						{onDelete && (
 							<>
 								<DropdownMenuSeparator />
 								<DropdownMenuItem variant="destructive" onClick={onDelete}>
-									<Trash2 />
+									<TrashIcon />
 									Delete mailbox…
 								</DropdownMenuItem>
 							</>
@@ -460,122 +449,127 @@ function MailboxCard({
 					</DropdownMenuContent>
 				</DropdownMenu>
 			</div>
-			<div className="min-h-11 px-5 pb-4 pl-[4.75rem] text-sm">
+			<div className="o-mbx-latest">
 				{latest ? (
-					<div className="flex min-w-0 items-baseline gap-2">
-						<span className={cn("min-w-0 truncate", latest.read ? "text-muted-foreground" : "font-medium text-foreground")}>
-							{latest.subject || "(no subject)"}
-						</span>
-						<span className="shrink-0 text-xs text-muted-foreground">{formatListDate(latest.date)}</span>
-					</div>
+					<>
+						<span className={cn("o-mbx-subject", !latest.read && "o-unread")}>{latest.subject || "(no subject)"}</span>
+						<span className="o-mbx-date">{formatListDate(latest.date)}</span>
+					</>
 				) : latestPage ? (
-					<span className="text-muted-foreground">No mail yet</span>
-				) : null}
+					<span className="o-mbx-subject">No mail yet</span>
+				) : (
+					<span className="o-ghost" style={{ width: "60%" }} />
+				)}
 			</div>
-			<div className="mt-auto flex items-center gap-2 border-t border-border px-5 py-3 text-sm">
+			<div className="o-mbx-foot">
 				{unread > 0 ? (
-					<span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-						<span className="size-1.5 rounded-full bg-primary" aria-hidden />
+					<span className="o-mbx-unread">
+						<span className="o-dot" aria-hidden />
 						{unread} unread
 					</span>
-				) : (
-					<span className="text-muted-foreground">All read</span>
+				) : latestPage && !latest ? null : (
+					// An empty mailbox already says "No mail yet"; its footer keeps
+					// its height and says nothing more.
+					<span>All read</span>
 				)}
 				{draftCount > 0 && (
-					<>
-						<span className="text-muted-foreground/50" aria-hidden>
-							·
-						</span>
-						<span className="text-muted-foreground">
-							{draftCount} {draftCount === 1 ? "draft" : "drafts"} to review
-						</span>
-					</>
+					<span>
+						{draftCount} {draftCount === 1 ? "draft" : "drafts"} to review
+					</span>
 				)}
+				{shared && <span>Shared with your organization</span>}
 				{badge}
-				<span className="ml-auto inline-flex items-center gap-0.5 text-sm font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
-					Open
-					<ChevronRight className="size-4" aria-hidden />
-				</span>
 			</div>
 		</li>
 	);
 }
 
+/** The cards' shape while the mailboxes load. */
 function MailboxListSkeleton() {
 	return (
-		<div className="grid gap-4 sm:grid-cols-2" aria-busy>
+		<ul className="o-mbx-grid" aria-busy aria-label="Loading mailboxes">
 			{[0, 1].map((i) => (
-				<div key={i} className="rounded-xl border border-border bg-card shadow-xs">
-					<div className="flex items-start gap-3 p-5 pb-4">
-						<Skeleton className="size-11 rounded-xl" />
-						<div className="flex-1 space-y-2 pt-1">
-							<Skeleton className="h-4 w-28" />
-							<Skeleton className="h-3 w-40" />
+				<li key={i} className="o-mbx-card o-panel" aria-hidden>
+					<div className="o-mbx-head">
+						<span className="o-ghost o-mbx-avatar" style={{ borderRadius: "50%" }} />
+						<div className="o-mbx-names">
+							<span className="o-ghost" style={{ width: 120, height: 12 }} />
+							<span className="o-ghost" style={{ width: 170, height: 10 }} />
 						</div>
 					</div>
-					<div className="border-t border-border px-5 py-3">
-						<Skeleton className="h-3.5 w-20" />
+					<div className="o-mbx-latest">
+						<span className="o-ghost" style={{ width: "60%" }} />
 					</div>
-				</div>
+					<div className="o-mbx-foot">
+						<span className="o-ghost" style={{ width: 64 }} />
+					</div>
+				</li>
 			))}
-		</div>
+		</ul>
 	);
 }
 
 /**
- * What `GET /api/v1/config` says is missing before the first send works:
- * no domain (the gateway allows no sender for this app yet, `everyapp email
- * set --sender`), or sending off (`ready: false` with domains present: the
- * gateway has no sender of its own, `EMAIL_FROM`). Owners and admins get the
- * command; members are told whom to ask. Nothing while both are fine.
+ * No domain yet: the gateway allows no sender for this app, so there is
+ * nothing to create a mailbox on. A setup screen, in OpenSEO's first-run
+ * shape: what's missing, then the steps. Members are told whom to ask.
  */
-function SetupBanner({
-	noDomain,
-	sendingOff,
-	isAdmin,
-}: {
-	noDomain: boolean;
-	sendingOff: boolean;
-	isAdmin: boolean;
-}) {
-	if (!noDomain && !sendingOff) return null;
-	const title = noDomain
-		? "No mail domain yet"
-		: isAdmin
-			? "Sending is off until the gateway's email sender is set"
-			: "Sending is off until an owner or admin finishes email setup";
-	const description = noDomain ? (
-		isAdmin ? (
-			<>
-				Mailboxes live on a domain this app may send from, and none is allowed yet. In the app's
-				directory run <Command>pnpm everyapp email set --sender '*@your-domain.com'</Command>, then
-				reload this page.
-			</>
-		) : (
-			"Ask an owner or admin to finish email setup. Mailboxes can be created once a domain is allowed."
-		)
-	) : isAdmin ? (
-		<>
-			Mail still arrives and drafts save. Set it with{" "}
-			<Command>pnpm everyapp secret set EMAIL_FROM EMAIL_FROM_NAME</Command>.
-		</>
-	) : (
-		"Mail still arrives and drafts save."
-	);
+function NoDomainPanel({ isAdmin }: { isAdmin: boolean }) {
 	return (
-		<Alert variant="warning">
-			<TriangleAlert />
-			<AlertTitle>{title}</AlertTitle>
-			<AlertDescription>{description}</AlertDescription>
-		</Alert>
+		<Panel>
+			<SectionMessage size="page" icon={TrayIcon} title="Allow a mail domain first">
+				{isAdmin
+					? "Mailboxes live on a domain this app may send from, and none is allowed yet. Run these in the app's directory, then reload this page."
+					: "Mailboxes live on a domain this app may send from, and none is allowed yet. Ask an owner or admin to finish email setup."}
+			</SectionMessage>
+			{isAdmin ? (
+				<StartSteps
+					steps={[
+						{
+							title: "Allow your domain",
+							body: <CommandBlock command="pnpm everyapp email set --sender '*@your-domain.com'" />,
+						},
+						{
+							title: "Set the sender",
+							body: <CommandBlock command="pnpm everyapp secret set EMAIL_FROM EMAIL_FROM_NAME" />,
+						},
+						{ title: "Create a mailbox", body: "New mailbox appears on this page." },
+					]}
+				/>
+			) : null}
+		</Panel>
+	);
+}
+
+/** Sending off: mail arrives and drafts save, but the gateway has no sender of its own. */
+function SendingOffNote({ isAdmin }: { isAdmin: boolean }) {
+	return (
+		<Note tone="warn">
+			{isAdmin ? (
+				<>
+					Sending is off until the gateway's email sender is set. Mail still arrives and drafts save. Set it with{" "}
+					<Command>pnpm everyapp secret set EMAIL_FROM EMAIL_FROM_NAME</Command>.
+				</>
+			) : (
+				"Sending is off until an owner or admin finishes email setup. Mail still arrives and drafts save."
+			)}
+		</Note>
 	);
 }
 
 /** A command to paste, inline in a sentence; wraps inside a word only when it must. */
-function Command({ children }: { children: React.ReactNode }) {
+function Command({ children }: { children: ReactNode }) {
+	return <code className="o-code">{children}</code>;
+}
+
+/** A command on its own line, with a copy button, as OpenSEO's setup steps. */
+function CommandBlock({ command }: { command: string }) {
 	return (
-		<code className="rounded bg-foreground/[0.06] px-1 py-0.5 font-mono text-[0.8125rem] text-foreground [overflow-wrap:anywhere]">
-			{children}
-		</code>
+		<div className="o-ws-cmd">
+			<pre>
+				<code>{command}</code>
+			</pre>
+			<CopyButton value={command} successMessage="Command copied" label="Copy command" variant="quiet" iconOnly />
+		</div>
 	);
 }

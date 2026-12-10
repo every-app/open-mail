@@ -1,12 +1,6 @@
 import type { ReactNode } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { SegmentedToggle } from "~/components/SegmentedToggle";
-import {
-	DropdownMenuGroup,
-	DropdownMenuLabel,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-} from "~/components/ui/dropdown-menu";
+import { DesktopIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
+import { Seg } from "~/components/optic";
 import { type ThemePreference, useThemePreference } from "~/lib/theme";
 
 const THEME_OPTIONS: {
@@ -14,42 +8,30 @@ const THEME_OPTIONS: {
 	label: string;
 	icon: ReactNode;
 }[] = [
-	{ value: "system", label: "System", icon: <Monitor /> },
-	{ value: "light", label: "Light", icon: <Sun /> },
-	{ value: "dark", label: "Dark", icon: <Moon /> },
+	{ value: "system", label: "System", icon: <DesktopIcon /> },
+	{ value: "light", label: "Light", icon: <SunIcon /> },
+	{ value: "dark", label: "Dark", icon: <MoonIcon /> },
 ];
 
-/** System / Light / Dark segmented radio, for a settings page. */
+/** System / Light / Dark segmented radio for the account menu, as OpenSEO's. */
 export function ThemePreferenceRadio() {
 	const { themePreference, setThemePreference } = useThemePreference();
 
 	return (
-		<SegmentedToggle
-			items={THEME_OPTIONS}
+		<Seg
+			size="sm"
+			label="Theme"
 			value={themePreference}
 			onChange={setThemePreference}
+			options={THEME_OPTIONS.map(({ value, label, icon }) => ({
+				value,
+				label: (
+					<span title={label} className="flex items-center [&_svg]:size-4">
+						{icon}
+						<span className="sr-only">{label}</span>
+					</span>
+				),
+			}))}
 		/>
-	);
-}
-
-/** System / Light / Dark as radio items, for a DropdownMenuContent (the account menu). */
-export function ThemePreferenceMenuItems() {
-	const { themePreference, setThemePreference } = useThemePreference();
-
-	return (
-		<DropdownMenuGroup>
-			<DropdownMenuLabel>Theme</DropdownMenuLabel>
-			<DropdownMenuRadioGroup
-				value={themePreference}
-				onValueChange={(value) => setThemePreference(value as ThemePreference)}
-			>
-				{THEME_OPTIONS.map((option) => (
-					<DropdownMenuRadioItem key={option.value} value={option.value}>
-						{option.icon}
-						{option.label}
-					</DropdownMenuRadioItem>
-				))}
-			</DropdownMenuRadioGroup>
-		</DropdownMenuGroup>
 	);
 }

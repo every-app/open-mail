@@ -7,23 +7,22 @@
  * it links to Every App's setup page for personal @gmail.com accounts.
  * Nothing on a build without the Gmail routes.
  */
-import { Mail, Plus } from "lucide-react";
+import { EnvelopeSimpleIcon as Mail, PlusIcon as Plus } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { Btn, Note, btnClass } from "~/components/optic";
 import { isGmailMailbox, needsReconnect, PERSONAL_GMAIL_DOCS } from "~/lib/gmail";
 import { useCreateGmailMailbox, useGmailMailboxIds, useGmailStatus } from "~/queries/gmail";
 import { useMailbox, useMailboxes } from "~/queries/mailboxes";
 import { ApiError } from "~/services/api";
 
 /** A Gateway page: a full-page navigation, which comes back to OpenMail. */
-function GatewayLink({ href, variant = "default", children }: { href: string; variant?: "default" | "outline" | "ghost"; children: ReactNode }) {
+function GatewayLink({ href, children }: { href: string; children: ReactNode }) {
 	return (
-		<Button size="sm" variant={variant} render={<a href={href} />} nativeButton={false}>
+		<a className={btnClass("secondary", "sm")} href={href}>
 			{children}
-		</Button>
+		</a>
 	);
 }
 
@@ -53,12 +52,7 @@ export default function ConnectGmailCard() {
 	const personalGmail = (
 		<>
 			{" "}
-			<a
-				href={PERSONAL_GMAIL_DOCS}
-				target="_blank"
-				rel="noreferrer"
-				className="font-medium text-primary underline-offset-4 hover:underline"
-			>
+			<a href={PERSONAL_GMAIL_DOCS} target="_blank" rel="noreferrer">
 				Using a personal @gmail.com account?
 			</a>
 		</>
@@ -86,32 +80,22 @@ export default function ConnectGmailCard() {
 	} else if (!hasGmailMailbox) {
 		description = `Connected as ${connection.label}. Add your Gmail inbox to start.`;
 		actions = (
-			<Button size="sm" pending={createMailbox.isPending} onClick={addInbox}>
-				{!createMailbox.isPending && <Plus data-icon="inline-start" />}
+			<Btn variant="secondary" size="sm" pending={createMailbox.isPending} icon={<Plus aria-hidden />} onClick={addInbox}>
 				Add your Gmail inbox
-			</Button>
+			</Btn>
 		);
 	} else {
 		// Connected, with the inbox in the list: nothing to do here.
 		return null;
 	}
 
+	// An Optic note, as the sending-off note beside it on the Mailboxes page.
 	return (
-		<div className="flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center">
-			<div className="flex min-w-0 flex-1 items-center gap-3">
-				<span
-					aria-hidden
-					className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
-				>
-					<Mail className="size-4" />
-				</span>
-				<div className="min-w-0">
-					<div className="text-sm font-medium">Gmail</div>
-					<div className="text-sm text-muted-foreground">{description}</div>
-				</div>
-			</div>
-			{actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-		</div>
+		<Note tone="info" action={actions}>
+			<p>
+				<b>Gmail.</b> {description}
+			</p>
+		</Note>
 	);
 }
 
@@ -124,9 +108,9 @@ export function GmailMailboxBadge({ mailbox }: { mailbox: { id: string; settings
 	const { data: detail } = useMailbox(listed ? undefined : mailbox.id);
 	if (!isGmailMailbox(listed ? mailbox : detail)) return null;
 	return (
-		<Badge variant="secondary">
-			<Mail data-icon="inline-start" />
+		<span className="o-ws-tag">
+			<Mail aria-hidden />
 			Gmail
-		</Badge>
+		</span>
 	);
 }

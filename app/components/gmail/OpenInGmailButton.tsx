@@ -3,7 +3,7 @@
  * Gmail link (`GET …/emails/:emailId/gmail-link`) and opens it in a new tab.
  * For finishing a draft in Gmail itself (docs/GMAIL.md).
  */
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon as ExternalLink } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";

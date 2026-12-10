@@ -3,24 +3,24 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import {
-	Archive,
-	ArrowLeft,
-	ChevronLeft,
-	ChevronRight,
-	Code,
-	FolderInput,
-	Inbox,
-	MailCheck,
-	MailOpen,
-	MoreVertical,
-	OctagonAlert,
-	Tag,
-	Trash2,
-} from "lucide-react";
+	ArchiveIcon,
+	CaretLeftIcon,
+	CaretRightIcon,
+	CodeIcon,
+	DotsThreeIcon,
+	EnvelopeSimpleIcon,
+	FolderSimpleIcon,
+	ProhibitIcon,
+	ShieldCheckIcon,
+	StarIcon,
+	TagIcon,
+	TrashIcon,
+	TrayIcon,
+} from "@phosphor-icons/react";
+import type { ReactNode } from "react";
 import { Folders } from "shared/folders";
 import { IconTooltip } from "~/components/conversation/IconTooltip";
 import { LabelPicker, type LabelTarget } from "~/components/labels/LabelPicker";
-import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -49,7 +49,8 @@ interface EmailPanelToolbarProps {
 	labelPickerOpen: boolean;
 	onLabelPickerOpenChange: (open: boolean) => void;
 	listPosition: ListPosition | null;
-	onBack: () => void;
+	starred: boolean;
+	onToggleStar: () => void;
 	onArchive: () => void;
 	onMoveToInbox: () => void;
 	onSpam: () => void;
@@ -61,11 +62,51 @@ interface EmailPanelToolbarProps {
 	onShowOriginal: () => void;
 }
 
-function Divider() {
-	return <div className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />;
+const ICON_BTN = "o-btn o-btn-quiet o-icon-btn";
+
+/** A quiet icon button with its name (and shortcut) in a tooltip. */
+function Action({
+	label,
+	tip,
+	onClick,
+	disabled,
+	pressed,
+	children,
+}: {
+	label: string;
+	tip?: string;
+	onClick?: () => void;
+	disabled?: boolean;
+	pressed?: boolean;
+	children: ReactNode;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<button
+						type="button"
+						className={ICON_BTN}
+						aria-label={label}
+						aria-pressed={pressed}
+						disabled={disabled}
+						onClick={onClick}
+					/>
+				}
+			>
+				{children}
+			</TooltipTrigger>
+			<TooltipContent side="bottom">{tip ?? label}</TooltipContent>
+		</Tooltip>
+	);
 }
 
-/** The conversation's toolbar (docs/UI.md "Conversation"), sticky above the thread. */
+/**
+ * The conversation's actions, on the right of its title row (Optic rule 10:
+ * the way back leads the row, the actions act on the object): star, archive
+ * or move to Inbox, spam, delete, mark unread, move, label, more; then where
+ * it sits in the list it was opened from, with newer and older.
+ */
 export default function EmailPanelToolbar({
 	mailboxId,
 	folderId,
@@ -74,7 +115,8 @@ export default function EmailPanelToolbar({
 	labelPickerOpen,
 	onLabelPickerOpenChange,
 	listPosition,
-	onBack,
+	starred,
+	onToggleStar,
 	onArchive,
 	onMoveToInbox,
 	onSpam,
@@ -92,69 +134,59 @@ export default function EmailPanelToolbar({
 	const ownMail = folderId === Folders.SENT || folderId === Folders.DRAFT;
 
 	return (
-		<div className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-0.5 border-b border-border bg-card/95 px-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 md:px-4">
-			<IconTooltip label="Back to list (u)">
-				<Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to list">
-					<ArrowLeft />
-				</Button>
-			</IconTooltip>
-			<Divider />
+		<div className="o-conv-actions" role="toolbar" aria-label="Conversation">
+			<Action
+				label={starred ? "Unstar conversation" : "Star conversation"}
+				tip={starred ? "Starred (s)" : "Star (s)"}
+				pressed={starred}
+				onClick={onToggleStar}
+			>
+				<StarIcon weight={starred ? "fill" : "regular"} className={starred ? "o-conv-star-on" : undefined} aria-hidden />
+			</Action>
 
 			{inArchive || inTrash ? (
-				<IconTooltip label="Move to Inbox">
-					<Button variant="ghost" size="icon-sm" onClick={onMoveToInbox} aria-label="Move to Inbox">
-						<Inbox />
-					</Button>
-				</IconTooltip>
+				<Action label="Move to Inbox" tip="Move to Inbox (e)" onClick={onMoveToInbox}>
+					<TrayIcon aria-hidden />
+				</Action>
 			) : !inSpam && !ownMail ? (
-				<IconTooltip label="Archive (e)">
-					<Button variant="ghost" size="icon-sm" onClick={onArchive} aria-label="Archive">
-						<Archive />
-					</Button>
-				</IconTooltip>
+				<Action label="Archive" tip="Archive (e)" onClick={onArchive}>
+					<ArchiveIcon aria-hidden />
+				</Action>
 			) : null}
 
 			{inSpam ? (
-				<Button variant="ghost" size="sm" onClick={onNotSpam}>
-					<MailCheck />
+				<button type="button" className="o-btn o-btn-quiet" onClick={onNotSpam}>
+					<ShieldCheckIcon aria-hidden />
 					Not spam
-				</Button>
+				</button>
 			) : !inTrash && !ownMail ? (
-				<IconTooltip label="Report spam (!)">
-					<Button variant="ghost" size="icon-sm" onClick={onSpam} aria-label="Report spam">
-						<OctagonAlert />
-					</Button>
-				</IconTooltip>
+				<Action label="Report spam" tip="Report spam (!)" onClick={onSpam}>
+					<ProhibitIcon aria-hidden />
+				</Action>
 			) : null}
 
 			{inTrash || inSpam ? (
-				<Button variant="ghost" size="sm" onClick={onDeleteForever}>
-					<Trash2 />
+				<button type="button" className="o-btn o-btn-quiet o-btn-danger" onClick={onDeleteForever}>
+					<TrashIcon aria-hidden />
 					Delete forever
-				</Button>
+				</button>
 			) : (
-				<IconTooltip label="Delete (#)">
-					<Button variant="ghost" size="icon-sm" onClick={onTrash} aria-label="Delete">
-						<Trash2 />
-					</Button>
-				</IconTooltip>
+				<Action label="Delete" tip="Delete (#)" onClick={onTrash}>
+					<TrashIcon aria-hidden />
+				</Action>
 			)}
 
-			<Divider />
-
-			<IconTooltip label="Mark as unread (Shift+U)">
-				<Button variant="ghost" size="icon-sm" onClick={onMarkUnread} aria-label="Mark as unread">
-					<MailOpen />
-				</Button>
-			</IconTooltip>
+			<Action label="Mark as unread" tip="Mark as unread (Shift+U)" onClick={onMarkUnread}>
+				<EnvelopeSimpleIcon aria-hidden />
+			</Action>
 
 			<DropdownMenu>
-				<IconTooltip label="Move to">
-					<DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Move to" />}>
-						<FolderInput />
+				<IconTooltip label="Move to" side="bottom">
+					<DropdownMenuTrigger render={<button type="button" className={ICON_BTN} aria-label="Move to" />}>
+						<FolderSimpleIcon aria-hidden />
 					</DropdownMenuTrigger>
 				</IconTooltip>
-				<DropdownMenuContent align="start" className="w-48">
+				<DropdownMenuContent align="end" className="w-48">
 					<DropdownMenuGroup>
 						<DropdownMenuLabel>Move to</DropdownMenuLabel>
 						{moveToFolders.map((f) => (
@@ -172,9 +204,10 @@ export default function EmailPanelToolbar({
 					targets={[labelTarget]}
 					open={labelPickerOpen}
 					onOpenChange={onLabelPickerOpenChange}
+					align="end"
 					trigger={
-						<TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Label as" />}>
-							<Tag />
+						<TooltipTrigger render={<button type="button" className={ICON_BTN} aria-label="Label as" />}>
+							<TagIcon aria-hidden />
 						</TooltipTrigger>
 					}
 				/>
@@ -182,35 +215,32 @@ export default function EmailPanelToolbar({
 			</Tooltip>
 
 			<DropdownMenu>
-				<IconTooltip label="More">
-					<DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="More actions" />}>
-						<MoreVertical />
+				<IconTooltip label="More" side="bottom">
+					<DropdownMenuTrigger render={<button type="button" className={ICON_BTN} aria-label="More actions" />}>
+						<DotsThreeIcon weight="bold" aria-hidden />
 					</DropdownMenuTrigger>
 				</IconTooltip>
-				<DropdownMenuContent align="start" className="w-48">
+				<DropdownMenuContent align="end" className="w-48">
 					<DropdownMenuItem onClick={onShowOriginal}>
-						<Code />
+						<CodeIcon />
 						Show original
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
 
 			{listPosition && (
-				<div className="ml-auto flex items-center gap-0.5">
-					<span className="mr-1 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:inline">
+				<>
+					<span className="o-conv-sep" aria-hidden />
+					<span className="o-conv-pos">
 						{listPosition.position} of {listPosition.total}
 					</span>
-					<IconTooltip label="Newer (k)">
-						<Button variant="ghost" size="icon-sm" onClick={listPosition.onNewer} disabled={!listPosition.onNewer} aria-label="Newer">
-							<ChevronLeft />
-						</Button>
-					</IconTooltip>
-					<IconTooltip label="Older (j)">
-						<Button variant="ghost" size="icon-sm" onClick={listPosition.onOlder} disabled={!listPosition.onOlder} aria-label="Older">
-							<ChevronRight />
-						</Button>
-					</IconTooltip>
-				</div>
+					<Action label="Newer" tip="Newer (k)" onClick={listPosition.onNewer} disabled={!listPosition.onNewer}>
+						<CaretLeftIcon aria-hidden />
+					</Action>
+					<Action label="Older" tip="Older (j)" onClick={listPosition.onOlder} disabled={!listPosition.onOlder}>
+						<CaretRightIcon aria-hidden />
+					</Action>
+				</>
 			)}
 		</div>
 	);

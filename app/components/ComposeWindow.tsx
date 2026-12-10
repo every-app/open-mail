@@ -2,16 +2,22 @@
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
-import { Baseline, CircleAlert, Maximize2, Minimize2, Minus, Send, Trash2, X } from "lucide-react";
+import {
+	ArrowsInSimpleIcon,
+	ArrowsOutSimpleIcon,
+	MinusIcon,
+	PaperPlaneTiltIcon,
+	TextAaIcon,
+	TrashIcon,
+	WarningCircleIcon,
+	XIcon,
+} from "@phosphor-icons/react";
 import { type KeyboardEvent, type ReactElement, type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { AGENT_BAR_WIDTH, AGENT_WINDOW_WIDTH } from "~/components/AgentWindow";
+import { AGENT_WINDOW_WIDTH } from "~/components/AgentWindow";
+import { Btn, ConfirmAction } from "~/components/optic";
 import RichTextEditor from "~/components/RichTextEditor";
 import SendingOffBanner from "~/components/SendingOffBanner";
-import { Alert, AlertDescription } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
-import { Toggle } from "~/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import { useComposeForm } from "~/hooks/useComposeForm";
@@ -33,19 +39,17 @@ function IconTooltip({ label, children, side = "top" }: { label: string; childre
 function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
 	return (
 		<IconTooltip label={label} side="bottom">
-			<Button
+			<button
 				type="button"
-				variant="ghost"
-				size="icon-sm"
+				className="o-btn o-btn-quiet o-sm o-icon-btn"
 				aria-label={label}
-				className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
 				onClick={(e) => {
 					e.stopPropagation();
 					onClick();
 				}}
 			>
 				{children}
-			</Button>
+			</button>
 		</IconTooltip>
 	);
 }
@@ -53,12 +57,8 @@ function HeaderButton({ label, onClick, children }: { label: string; onClick: ()
 /** One line of the header fields (From, To, Cc, Bcc, Subject), ruled like Gmail's. */
 function FieldRow({ label, htmlFor, children }: { label?: string; htmlFor?: string; children: ReactNode }) {
 	return (
-		<div className="flex min-h-10 items-center gap-2 border-b border-border focus-within:border-primary/60">
-			{label && (
-				<label htmlFor={htmlFor} className="w-10 shrink-0 text-sm text-muted-foreground">
-					{label}
-				</label>
-			)}
+		<div className="o-compose-row">
+			{label && <label htmlFor={htmlFor}>{label}</label>}
 			{children}
 		</div>
 	);
@@ -67,29 +67,33 @@ function FieldRow({ label, htmlFor, children }: { label?: string; htmlFor?: stri
 /** The compose window's width, and the gap between the floating windows and the edge. */
 const COMPOSE_WIDTH = 560;
 const GAP = 16;
+/** The windows' right edge: the page's content edge (its 24px gutter). */
+const EDGE = 24;
 
 /**
- * How far from the right the window docks: left of the agent window (open or
- * minimized) when both fit side by side, else at the edge over it.
+ * How far from the right the window docks: left of the open agent window
+ * when both fit side by side, else at the edge over it. (Minimized, the
+ * agent is hidden.)
  */
 function useDockRight(): number {
 	const agent = useUIStore((s) => s.agent);
-	const agentWidth = !agent.open || agent.maximized ? 0 : agent.minimized ? AGENT_BAR_WIDTH : AGENT_WINDOW_WIDTH;
-	const right = agentWidth ? GAP + agentWidth + GAP : GAP;
+	const agentWidth = !agent.open || agent.maximized || agent.minimized ? 0 : AGENT_WINDOW_WIDTH;
+	const right = agentWidth ? EDGE + agentWidth + GAP : EDGE;
 	const fits = useMediaQuery(`(min-width: ${right + COMPOSE_WIDTH + GAP}px)`) === true;
-	return fits ? right : GAP;
+	return fits ? right : EDGE;
 }
 
-const FIELD_INPUT = "h-9 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground";
+const FIELD_INPUT = "o-compose-input";
 
 function optionsKey(options: ComposeOptions) {
 	return `${options.mode}:${options.originalEmail?.id ?? ""}:${options.draftEmail?.id ?? ""}`;
 }
 
 /**
- * The floating compose window (docs/UI.md "Compose"), docked bottom-right:
- * minimizes to its header bar, expands to a centered dialog, and is a
- * full-screen sheet on mobile. Driven by `useUIStore().compose`.
+ * The floating compose window (docs/UI.md "Compose"), Optic's floating glass,
+ * docked bottom-right: minimizes to its header bar (an unsent draft stays one
+ * click away), expands to a centered dialog, and is a full-screen sheet on
+ * mobile. Driven by `useUIStore().compose`.
  */
 export default function ComposeWindow() {
 	const { mailboxId } = useParams<{ mailboxId: string }>();
@@ -131,6 +135,7 @@ function ComposeWindowFrame({
 	const [showCc, setShowCc] = useState(Boolean(options.draftEmail?.cc));
 	const [showBcc, setShowBcc] = useState(Boolean(options.draftEmail?.bcc));
 	const [showFormatting, setShowFormatting] = useState(true);
+	const [confirmDiscard, setConfirmDiscard] = useState(false);
 	const formRef = useRef<HTMLFormElement>(null);
 	const ccRef = useRef<HTMLInputElement>(null);
 	const bccRef = useRef<HTMLInputElement>(null);
@@ -152,6 +157,8 @@ function ComposeWindowFrame({
 
 	const close = () => void form.closeWithDraft(closeComposeWindow);
 	const discard = () => void form.discardDraft(closeComposeWindow);
+	// Nothing written yet: nothing to lose, so no question.
+	const hasContent = Boolean(to.trim() || cc.trim() || bcc.trim() || subject.trim() || body.replace(/<[^>]*>/g, "").trim() || options.draftEmail);
 	const toggleMinimized = () => setComposeMinimized(!minimized);
 
 	const onKeyDownCapture = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -194,39 +201,35 @@ function ComposeWindowFrame({
 				onKeyDown={onKeyDown}
 				style={!isMobile && !isMaximized ? { right: dockRight } : undefined}
 				className={cn(
-					"fixed z-40 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-xl",
-					isMobile && "inset-0 z-50 border-0",
-					!isMobile && isMaximized && "top-1/2 left-1/2 h-[80vh] w-[80vw] -translate-x-1/2 -translate-y-1/2 rounded-lg",
-					!isMobile && !isMaximized && "bottom-0 rounded-t-lg border-b-0",
+					"o-window fixed z-40 flex flex-col",
+					isMobile && "o-window-full inset-0 z-50",
+					!isMobile && isMaximized && "top-1/2 left-1/2 h-[80vh] w-[80vw] -translate-x-1/2 -translate-y-1/2",
+					!isMobile && !isMaximized && "o-window-docked bottom-0",
 					!isMobile && !isMaximized && !isMinimized && "h-[600px] max-h-[calc(100dvh-4.5rem)] w-[560px] max-w-[calc(100vw-2rem)]",
 					isMinimized && "w-[280px]",
 				)}
 			>
 				{/* Header: click to minimize or restore (desktop) */}
 				<div
-					className={cn(
-						"flex h-10 shrink-0 items-center gap-0.5 bg-background pr-1.5 pl-3",
-						!isMobile && "cursor-pointer select-none",
-						isMobile && "h-12 border-b border-border bg-card",
-					)}
+					className={cn("o-window-head", !isMobile && "cursor-pointer select-none", isMinimized && "o-window-head-min")}
 					onClick={isMobile ? undefined : toggleMinimized}
 				>
-					<h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+					<h2 className="o-window-title">{title}</h2>
 					{!isMobile && (
 						<>
 							<HeaderButton label={isMinimized ? "Restore" : "Minimize"} onClick={toggleMinimized}>
-								<Minus />
+								<MinusIcon aria-hidden />
 							</HeaderButton>
 							<HeaderButton
 								label={isMaximized ? "Exit full screen" : "Full screen"}
 								onClick={() => setComposeMaximized(!maximized)}
 							>
-								{isMaximized ? <Minimize2 /> : <Maximize2 />}
+								{isMaximized ? <ArrowsInSimpleIcon aria-hidden /> : <ArrowsOutSimpleIcon aria-hidden />}
 							</HeaderButton>
 						</>
 					)}
 					<HeaderButton label="Save & close" onClick={close}>
-						<X />
+						<XIcon aria-hidden />
 					</HeaderButton>
 				</div>
 
@@ -238,16 +241,16 @@ function ComposeWindowFrame({
 				>
 					<div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
 						{error && (
-							<Alert variant="destructive" className="mx-3 mt-3 w-auto">
-								<CircleAlert />
-								<AlertDescription className="text-xs text-foreground">{error}</AlertDescription>
-							</Alert>
+							<div className="o-error-strip o-compose-note" role="alert">
+								<WarningCircleIcon aria-hidden />
+								<span>{error}</span>
+							</div>
 						)}
-						<SendingOffBanner className="mx-3 mt-3 w-auto" />
+						<SendingOffBanner className="o-compose-note" />
 
-						<div className="px-3">
+						<div className="o-compose-fields">
 							<FieldRow label="From">
-								<span className="truncate text-sm text-muted-foreground">{fromAddress}</span>
+								<span className="o-compose-from">{fromAddress}</span>
 							</FieldRow>
 							<FieldRow label="To" htmlFor={`${ids}-to`}>
 								<input
@@ -262,14 +265,14 @@ function ComposeWindowFrame({
 								/>
 								<div className="flex shrink-0 items-center">
 									{!ccVisible && (
-										<Button type="button" variant="ghost" size="xs" className="text-muted-foreground" onClick={() => reveal(setShowCc, ccRef)}>
+										<button type="button" className="o-btn o-btn-quiet o-sm" onClick={() => reveal(setShowCc, ccRef)}>
 											Cc
-										</Button>
+										</button>
 									)}
 									{!bccVisible && (
-										<Button type="button" variant="ghost" size="xs" className="text-muted-foreground" onClick={() => reveal(setShowBcc, bccRef)}>
+										<button type="button" className="o-btn o-btn-quiet o-sm" onClick={() => reveal(setShowBcc, bccRef)}>
 											Bcc
-										</Button>
+										</button>
 									)}
 								</div>
 							</FieldRow>
@@ -319,54 +322,68 @@ function ComposeWindowFrame({
 							showToolbar={showFormatting}
 							toolbarPosition="bottom"
 							focusOnReplace={isReply}
-							className="min-h-[200px] flex-1 [&_.ProseMirror]:px-3"
+							className="o-compose-editor min-h-[200px] flex-1"
 						/>
 					</div>
 
 					{/* Bottom bar */}
-					<div className="flex shrink-0 items-center gap-1 px-3 pt-1 pb-3">
+					<div className="o-compose-foot">
 						<IconTooltip label="Send (⌘/Ctrl+Enter)">
-							<Button type="submit" className="h-9 gap-1.5 px-5" disabled={isSending}>
-								{isSending ? <Spinner /> : <Send />}
+							<Btn
+								type="submit"
+								variant="primary"
+								pending={isSending}
+								icon={<PaperPlaneTiltIcon aria-hidden />}
+								aria-keyshortcuts="Meta+Enter Control+Enter"
+							>
 								{isSending ? "Sending…" : "Send"}
-							</Button>
+							</Btn>
 						</IconTooltip>
 						<IconTooltip label={showFormatting ? "Hide formatting options" : "Formatting options"}>
-							<Toggle
+							<button
+								type="button"
 								aria-label="Formatting options"
-								className="ml-1 size-9 min-w-9 px-0"
-								pressed={showFormatting}
-								onPressedChange={setShowFormatting}
+								aria-pressed={showFormatting}
+								className="o-btn o-btn-quiet o-icon-btn o-compose-toggle"
+								onClick={() => setShowFormatting(!showFormatting)}
 							>
-								<Baseline className="size-4.5" />
-							</Toggle>
+								<TextAaIcon aria-hidden />
+							</button>
 						</IconTooltip>
 						<span
 							aria-live="polite"
-							className={cn(
-								"ml-2 min-w-0 truncate text-xs text-muted-foreground",
-								saveStatus === "error" && !isSavingDraft && "text-destructive",
-							)}
+							className={cn("o-compose-status", saveStatus === "error" && !isSavingDraft && "o-bad")}
 						>
 							{statusText}
 						</span>
 						<div className="flex-1" />
 						<IconTooltip label="Discard draft">
-							<Button
+							<button
 								type="button"
-								variant="ghost"
-								size="icon"
-								className="size-9 text-muted-foreground"
+								className="o-btn o-btn-quiet o-icon-btn"
 								aria-label="Discard draft"
-								onClick={discard}
+								onClick={() => (hasContent ? setConfirmDiscard(true) : discard())}
 								disabled={isSending}
 							>
-								<Trash2 />
-							</Button>
+								<TrashIcon aria-hidden />
+							</button>
 						</IconTooltip>
 					</div>
 				</form>
 			</section>
+			{confirmDiscard ? (
+				<ConfirmAction
+					title={subject.trim() ? `Discard "${subject.trim()}"?` : "Discard this draft?"}
+					confirmLabel="Discard draft"
+					onClose={() => setConfirmDiscard(false)}
+					onConfirm={() => {
+						setConfirmDiscard(false);
+						discard();
+					}}
+				>
+					The draft is deleted from Drafts. This can't be undone.
+				</ConfirmAction>
+			) : null}
 		</>
 	);
 }

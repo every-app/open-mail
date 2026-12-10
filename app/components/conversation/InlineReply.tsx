@@ -1,10 +1,8 @@
-import { CircleAlert, Ellipsis, Forward, Maximize2, Reply, ReplyAll, Send, Trash2 } from "lucide-react";
+import { WarningCircleIcon as CircleAlert, DotsThreeIcon as Ellipsis, ArrowBendUpRightIcon as Forward, ArrowsOutSimpleIcon as Maximize2, ArrowBendUpLeftIcon as Reply, ArrowBendDoubleUpLeftIcon as ReplyAll, PaperPlaneTiltIcon as Send, TrashIcon as Trash2 } from "@phosphor-icons/react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import RichTextEditor from "~/components/RichTextEditor";
 import SendingOffBanner from "~/components/SendingOffBanner";
-import { Alert, AlertDescription } from "~/components/ui/alert";
-import { Button } from "~/components/ui/button";
-import { Spinner } from "~/components/ui/spinner";
+import { Btn, ConfirmAction } from "~/components/optic";
 import { useComposeForm } from "~/hooks/useComposeForm";
 import { type ComposeOptions, useUIStore } from "~/hooks/useUIStore";
 import { mailboxDisplayName } from "~/lib/utils";
@@ -31,10 +29,8 @@ function AddressRow({
 }) {
 	const id = `inline-reply-${label.toLowerCase()}`;
 	return (
-		<div className="flex min-h-11 items-center gap-2 border-b border-border px-4 sm:px-5">
-			<label htmlFor={id} className="w-7 shrink-0 text-sm text-muted-foreground">
-				{label}
-			</label>
+		<div className="o-compose-row o-reply-row">
+			<label htmlFor={id}>{label}</label>
 			<input
 				id={id}
 				ref={inputRef}
@@ -42,7 +38,7 @@ function AddressRow({
 				value={value}
 				onChange={(e) => onChange(e.target.value)}
 				placeholder={label === "To" ? "Recipients" : undefined}
-				className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+				className="o-compose-input"
 				autoComplete="off"
 			/>
 			{children}
@@ -78,6 +74,7 @@ export function InlineReply({
 	const toRef = useRef<HTMLInputElement>(null);
 	// The quoted message, kept out of the editor until "…" is clicked; null until the fields load.
 	const [quote, setQuote] = useState<string | null>(null);
+	const [confirmDiscard, setConfirmDiscard] = useState(false);
 	const Icon = MODE_ICON[options.mode];
 
 	useEffect(() => {
@@ -150,33 +147,30 @@ export function InlineReply({
 	};
 
 	return (
-		<div className="mt-5 flex items-start gap-3 sm:px-5">
-			<SenderAvatar sender={selfAddress} name={selfName} self className="mt-1 hidden size-9 sm:flex" />
+		<div className="o-conv-msg o-conv-compose">
+			<div className="o-conv-msg-row">
+			<SenderAvatar sender={selfAddress} name={selfName} self className="o-conv-avatar" />
 		<form
 			ref={rootRef}
 			onSubmit={(e) => form.handleSend(e, onClose)}
 			onKeyDown={onKeyDown}
-			className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgb(0_0_0/0.08),0_4px_16px_rgb(0_0_0/0.06)]"
+			className="o-reply-box"
 			aria-label={MODE_LABEL[options.mode]}
 		>
-			<SendingOffBanner />
+			<SendingOffBanner className="o-reply-note" />
 			{error && (
-				<Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
-					<CircleAlert />
-					<AlertDescription className="[overflow-wrap:anywhere]">{error}</AlertDescription>
-				</Alert>
+				<div className="o-error-strip o-reply-note" role="alert">
+					<CircleAlert aria-hidden />
+					<span className="[overflow-wrap:anywhere]">{error}</span>
+				</div>
 			)}
 
-			<div className="flex items-center border-b border-border pl-4 sm:pl-5">
-				<Icon className="size-4 shrink-0 text-muted-foreground" aria-label={MODE_LABEL[options.mode]} />
-				<div className="min-w-0 flex-1 [&>div]:border-b-0">
+			<div className="o-reply-to">
+				<Icon className="o-reply-mode" aria-label={MODE_LABEL[options.mode]} />
+				<div className="min-w-0 flex-1">
 					<AddressRow label="To" value={to} onChange={setTo} inputRef={toRef}>
 						{!showCcBcc && (
-							<button
-								type="button"
-								onClick={() => setShowCcBcc(true)}
-								className="shrink-0 rounded px-1 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-							>
+							<button type="button" onClick={() => setShowCcBcc(true)} className="o-btn o-btn-quiet o-sm">
 								Cc Bcc
 							</button>
 						)}
@@ -190,14 +184,14 @@ export function InlineReply({
 				</>
 			)}
 
-			<div className="px-2 pt-1 pb-1 sm:px-3">
+			<div className="o-reply-editor">
 				{quote !== null && (
 					<RichTextEditor
 						value={head}
 						onChange={(html) => setBody(html + (quote ?? ""))}
 						bordered={false}
 						toolbarPosition="bottom"
-						className="[&_.ProseMirror]:text-[0.9375rem] [&_.ProseMirror]:leading-[1.65]"
+						className="o-reply-prose"
 					/>
 				)}
 				{quote && (
@@ -205,7 +199,7 @@ export function InlineReply({
 						<button
 							type="button"
 							onClick={() => setQuote("")}
-							className="mt-1 mb-1 ml-3 flex h-4 items-center rounded-sm bg-muted px-1.5 text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+							className="o-reply-trimmed"
 							aria-label="Show trimmed content"
 						>
 							<Ellipsis className="size-4" />
@@ -214,28 +208,53 @@ export function InlineReply({
 				)}
 			</div>
 
-			<div className="flex items-center gap-2 px-4 pt-1 pb-3 sm:px-5">
-				<Button type="submit" disabled={isSending} className="rounded-full px-5">
-					{isSending ? <Spinner /> : <Send />}
+			<div className="o-compose-foot">
+				<Btn type="submit" variant="primary" pending={isSending} icon={<Send aria-hidden />}>
 					{isSending ? "Sending…" : "Send"}
-				</Button>
-				<span className="text-xs text-muted-foreground" aria-live="polite">
+				</Btn>
+				<span className={saveStatus === "error" ? "o-compose-status o-bad" : "o-compose-status"} aria-live="polite">
 					{saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Draft saved" : saveStatus === "error" ? "Couldn't save draft" : ""}
 				</span>
 				<div className="ml-auto flex items-center gap-0.5">
 					<IconTooltip label="Pop out reply">
-						<Button type="button" variant="ghost" size="icon-sm" onClick={() => void popOut()} disabled={isSending} aria-label="Pop out reply">
-							<Maximize2 />
-						</Button>
+						<button
+							type="button"
+							className="o-btn o-btn-quiet o-icon-btn"
+							onClick={() => void popOut()}
+							disabled={isSending}
+							aria-label="Pop out reply"
+						>
+							<Maximize2 aria-hidden />
+						</button>
 					</IconTooltip>
 					<IconTooltip label="Discard draft">
-						<Button type="button" variant="ghost" size="icon-sm" onClick={() => void form.discardDraft(onClose)} disabled={isSending} aria-label="Discard draft">
-							<Trash2 />
-						</Button>
+						<button
+							type="button"
+							className="o-btn o-btn-quiet o-icon-btn"
+							onClick={() => (isDirty || draftId ? setConfirmDiscard(true) : void form.discardDraft(onClose))}
+							disabled={isSending}
+							aria-label="Discard draft"
+						>
+							<Trash2 aria-hidden />
+						</button>
 					</IconTooltip>
 				</div>
 			</div>
 		</form>
+			</div>
+			{confirmDiscard ? (
+				<ConfirmAction
+					title={`Discard this ${MODE_LABEL[options.mode].toLowerCase()}?`}
+					confirmLabel="Discard draft"
+					onClose={() => setConfirmDiscard(false)}
+					onConfirm={() => {
+						setConfirmDiscard(false);
+						void form.discardDraft(onClose);
+					}}
+				>
+					What you wrote is deleted, with its draft in Drafts. This can't be undone.
+				</ConfirmAction>
+			) : null}
 		</div>
 	);
 }
